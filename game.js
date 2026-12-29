@@ -1235,29 +1235,40 @@
         bridge.autoSpan = false;
         bridge.solid = false;
 
-        // Level progression: Level 1 (1 crevasse) -> Level 2 (2 crevasses, 2 solenoids, 5 magnetic blocks)
-        if (bridges === 1) {
-          level = 2;
+        // Show Win screen (with Next Level, Restart/Retry, and Replay) after completing EVERY level
+        if (bridges === 1 && level === 1) {
           unlockUpTo(2);
-          setupSolenoid(platforms[0]);
-          solenoid.targetPolarity = 1; // Level 2, Solenoid 1: requires blue [-] block
-          magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level2');
-          floatingText = { text: 'LEVEL 2 • TWO CREVASSES', x: platforms[0].x + 160, y: GROUND_Y - 120, life: 1.6, color: '#38e8ff' };
+          perfectFlash = 0.85;
+          sfx.bridgeLock();
+          burst(player.x, player.y - 20, '#38e8ff', 28);
+          triggerGameOver(true);
+          return;
+        } else if (bridges === 3 && level === 2) {
+          unlockUpTo(3);
+          perfectFlash = 0.85;
+          sfx.bridgeLock();
+          burst(player.x, player.y - 20, '#38e8ff', 28);
+          triggerGameOver(true);
+          return;
+        } else if (bridges === 5 && level === 3) {
+          unlockUpTo(4);
+          perfectFlash = 0.85;
+          sfx.bridgeLock();
+          burst(player.x, player.y - 20, '#38e8ff', 28);
+          triggerGameOver(true);
+          return;
+        } else if (bridges === 8 && level === 4) {
+          unlockUpTo(5);
+          perfectFlash = 0.85;
+          sfx.bridgeLock();
+          burst(player.x, player.y - 20, '#38e8ff', 28);
+          triggerGameOver(true);
+          return;
         } else if (bridges === 2) {
           level = 2;
           setupSolenoid(platforms[0]);
           solenoid.targetPolarity = -1; // Level 2, Solenoid 2: requires red [+] block
           magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level2');
-        } else if (bridges === 3) {
-          level = 3;
-          unlockUpTo(3);
-          setupSolenoid(platforms[0]);
-          solenoid.targetPolarity = 1; // Level 3, Pin-lock 1: requires blue [-] block
-          magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level2');
-          cornices = spawnLevel3Cornices(platforms[0], platforms[1]);
-          snowHazards = [];
-          hazardTimer = 1.0;
-          floatingText = { text: 'LEVEL 3 • MOVING CORNICES & HAZARDS', x: platforms[0].x + 170, y: GROUND_Y - 125, life: 1.8, color: '#38e8ff' };
         } else if (bridges === 4) {
           level = 3;
           setupSolenoid(platforms[0]);
@@ -1266,35 +1277,24 @@
           cornices = spawnLevel3Cornices(platforms[0], platforms[1]);
           snowHazards = [];
           hazardTimer = 0.85;
-        } else if (bridges === 5 || bridges === 6 || bridges === 7) {
+        } else if (bridges === 6 || bridges === 7) {
           level = 4;
-          unlockUpTo(4);
-          const sIdx = bridges - 4; // 1, 2, 3
+          const sIdx = bridges - 4; // 2, 3
           setupSolenoid(platforms[0]);
-          // Alternate polarity across the 3 solenoids: [-] -> [+] -> [-]
           solenoid.targetPolarity = sIdx % 2 === 1 ? 1 : -1;
           magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level4');
           cornices = spawnLevel4Cornices(platforms[0], platforms[1]);
           snowHazards = [];
           hazardTimer = 0.8;
-          if (bridges === 5) {
-            floatingText = { text: 'LEVEL 4 • 3 SOLENOIDS & FAST SYNC', x: platforms[0].x + 170, y: GROUND_Y - 130, life: 1.8, color: '#38e8ff' };
-          }
-        } else if (bridges === 8 || bridges === 9 || bridges === 10) {
+        } else if (bridges === 9 || bridges === 10) {
           level = 5;
-          unlockUpTo(5);
-          const fIdx = bridges - 7; // 1, 2, 3
+          const fIdx = bridges - 7; // 2, 3
           setupSolenoid(platforms[0]);
-          // Finale interconnected solenoids alternating [-] -> [+] -> [-]
           solenoid.targetPolarity = fIdx % 2 === 1 ? 1 : -1;
           magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level4');
           cornices = spawnLevel5Cornices(platforms[0], platforms[1]);
           snowHazards = [];
           hazardTimer = 0.65;
-          if (bridges === 8) {
-            perfectFlash = 0.9;
-            floatingText = { text: 'LEVEL 5 FINALE • RAPID PULSES!', x: platforms[0].x + 170, y: GROUND_Y - 130, life: 2.0, color: '#38e8ff' };
-          }
         } else if (bridges >= 11) {
           // Victory! Completed all 5 levels
           perfectFlash = 1.0;
@@ -1305,13 +1305,6 @@
             best = score;
             localStorage.setItem(STORAGE_KEY, String(best));
           }
-          const badge = gameOverScreen.querySelector('.badge');
-          const heading = gameOverScreen.querySelector('h2');
-          if (badge) {
-            badge.textContent = 'EXPEDITION COMPLETE';
-            badge.classList.remove('danger');
-          }
-          if (heading) heading.textContent = 'ALL 5 LEVELS CONQUERED!';
           triggerGameOver(true);
           return;
         } else {
