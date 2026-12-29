@@ -16,6 +16,13 @@
   const finalBest = document.getElementById('finalBest');
   const startBtn = document.getElementById('startBtn');
   const restartBtn = document.getElementById('restartBtn');
+  const rhythmWrap = document.getElementById('rhythmWrap');
+  const rhythmFeedback = document.getElementById('rhythmFeedback');
+  const rhythmTrack = document.getElementById('rhythmTrack');
+  const rhythmZone = document.getElementById('rhythmZone');
+  const rhythmMarker = document.getElementById('rhythmMarker');
+  const rhythmProgressFill = document.getElementById('rhythmProgressFill');
+  const pulseBtn = document.getElementById('pulseBtn');
 
   const W = canvas.width;
   const H = canvas.height;
@@ -121,6 +128,93 @@
     pairedBlock: null
   };
 
+  // Rhythmic solenoid activation state
+  let rhythm = {
+    active: false,
+    pos: 0,
+    dir: 1,
+    speed: 1.05,
+    zoneStart: 0.38,
+    zoneEnd: 0.62,
+    progress: 0,
+    flashTimer: 0
+  };
+
+  function resetRhythmUI() {
+    rhythm.active = false;
+    rhythm.pos = 0;
+    rhythm.dir = 1;
+    rhythm.progress = 0;
+    rhythm.flashTimer = 0;
+    rhythmWrap.classList.add('hidden');
+    rhythmWrap.classList.remove('hit', 'miss');
+    rhythmFeedback.classList.remove('miss');
+    rhythmFeedback.textContent = 'PRESS E / CLICK';
+    rhythmProgressFill.style.width = '0%';
+    rhythmMarker.style.left = '0%';
+  }
+
+  function startRhythmSync() {
+    rhythm.active = true;
+    rhythm.pos = 0.05;
+    rhythm.dir = 1;
+    rhythm.speed = 1.0 + Math.min(0.75, bridges * 0.08);
+    const width = Math.max(0.16, 0.26 - bridges * 0.01);
+    rhythm.zoneStart = 0.32 + Math.random() * 0.18;
+    rhythm.zoneEnd = rhythm.zoneStart + width;
+    rhythm.progress = 0;
+    rhythmZone.style.left = `${rhythm.zoneStart * 100}%`;
+    rhythmZone.style.width = `${width * 100}%`;
+    rhythmProgressFill.style.width = '0%';
+    rhythmFeedback.textContent = 'SYNC THE PULSE!';
+    rhythmFeedback.classList.remove('miss');
+    rhythmWrap.classList.remove('hidden', 'hit', 'miss');
+  }
+
+  function attemptRhythmPulse() {
+    if (!rhythm.active || solenoid.unlocked) return;
+    const cx = solenoid.x + 20;
+    const cy = solenoid.y + 18;
+    const hit = rhythm.pos >= rhythm.zoneStart && rhythm.pos <= rhythm.zoneEnd;
+
+    if (hit) {
+      rhythm.progress = Math.min(100, rhythm.progress + 25);
+      rhythm.flashTimer = 0.25;
+      rhythmWrap.classList.remove('miss');
+      rhythmWrap.classList.add('hit');
+      rhythmFeedback.classList.remove('miss');
+      rhythmFeedback.textContent = `SYNC HIT! ${rhythm.progress}%`;
+      burst(cx, cy, '#38e8ff', 14);
+      floatingText = { text: 'SYNC +25%', x: cx, y: solenoid.y - 20, life: 0.7, color: '#38e8ff' };
+
+      if (rhythm.progress >= 100) {
+        solenoid.unlocked = true;
+        rhythm.active = false;
+        rhythmWrap.classList.add('hidden');
+        perfectFlash = 0.85;
+        burst(cx, cy, '#38e8ff', 30);
+        floatingText = {
+          text: 'SOLENOID ACTIVE • BRIDGE UNLOCKED',
+          x: cx,
+          y: solenoid.y - 26,
+          life: 1.5,
+          color: '#38e8ff'
+        };
+      }
+    } else {
+      rhythm.progress = Math.max(0, rhythm.progress - 12);
+      rhythm.flashTimer = 0.25;
+      rhythmWrap.classList.remove('hit');
+      rhythmWrap.classList.add('miss');
+      rhythmFeedback.classList.add('miss');
+      rhythmFeedback.textContent = `MISS! ${rhythm.progress}%`;
+      burst(cx, cy, '#ff5c77', 10);
+      floatingText = { text: 'MISS!', x: cx, y: solenoid.y - 20, life: 0.65, color: '#ff5c77' };
+    }
+
+    rhythmProgressFill.style.width = `${rhythm.progress}%`;
+  }
+
   function setupSolenoid(platform) {
     solenoid = {
       x: platform.x + platform.width - 54,
@@ -131,6 +225,7 @@
       unlocked: false,
       pairedBlock: null
     };
+    resetRhythmUI();
   }
 
   function spawnMagneticBlocks(baseX) {
@@ -501,7 +596,7 @@
   }
 
   function updateSolenoid(dt) {
-    if (!solenoid.unlocked) {
+    if (!solenoid.unlocked && !solenoid.pairedBlock) {
       // Check if any opposite-polarity magnetic block is brought close to the coil
       const cx = solenoid.x + 20;
       const cy = solenoid.y + 18;
@@ -511,19 +606,18 @@
         const dist = Math.hypot(bx - cx, by - cy);
         if (dist < 62) {
           if (b.polarity !== solenoid.targetPolarity) {
-            // Correct magnetic pairing! Activate solenoid
-            solenoid.unlocked = true;
+            // Correct magnetic pairing! Begin rhythmic solenoid sync
             solenoid.pairedBlock = b;
             if (draggedBlock === b) draggedBlock = null;
-            burst(cx, cy, '#38e8ff', 28);
+            burst(cx, cy, '#38e8ff', 18);
             floatingText = {
-              text: 'SOLENOID ACTIVE • BRIDGE UNLOCKED',
+              text: 'PAIRED! SYNC PULSE (E / CLICK)',
               x: cx,
               y: solenoid.y - 22,
-              life: 1.4,
+              life: 1.2,
               color: '#38e8ff'
             };
-            perfectFlash = 0.7;
+            startRhythmSync();
             break;
           } else if (b !== draggedBlock) {
             // Same polarity repels away from the coil
@@ -537,13 +631,33 @@
       }
     }
 
-    // Animate plunger retraction & pin-lock release
-    const targetPlunger = solenoid.unlocked ? 1 : 0;
-    solenoid.plunger += (targetPlunger - solenoid.plunger) * Math.min(1, dt * 8);
-    solenoid.pinOffset += (targetPlunger - solenoid.pinOffset) * Math.min(1, dt * 9);
+    // Update rhythmic timing marker
+    if (rhythm.active) {
+      rhythm.pos += rhythm.dir * rhythm.speed * dt;
+      if (rhythm.pos >= 1) {
+        rhythm.pos = 1;
+        rhythm.dir = -1;
+      } else if (rhythm.pos <= 0) {
+        rhythm.pos = 0;
+        rhythm.dir = 1;
+      }
+      rhythmMarker.style.left = `${rhythm.pos * 100}%`;
 
-    // Keep paired block gently seated in front of the activated coil
-    if (solenoid.unlocked && solenoid.pairedBlock && solenoid.pairedBlock !== draggedBlock) {
+      if (rhythm.flashTimer > 0) {
+        rhythm.flashTimer = Math.max(0, rhythm.flashTimer - dt);
+        if (rhythm.flashTimer === 0) {
+          rhythmWrap.classList.remove('hit', 'miss');
+        }
+      }
+    }
+
+    // Animate plunger retraction & pin-lock release
+    const targetPlunger = solenoid.unlocked ? 1 : (rhythm.active ? rhythm.progress / 220 : 0);
+    solenoid.plunger += (targetPlunger - solenoid.plunger) * Math.min(1, dt * 8);
+    solenoid.pinOffset += ((solenoid.unlocked ? 1 : 0) - solenoid.pinOffset) * Math.min(1, dt * 9);
+
+    // Keep paired block gently seated in front of the solenoid coil
+    if (solenoid.pairedBlock && solenoid.pairedBlock !== draggedBlock) {
       const b = solenoid.pairedBlock;
       const seatX = solenoid.x - b.w - 4;
       const seatY = solenoid.y + 2;
@@ -1034,10 +1148,17 @@
     } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
       e.preventDefault();
       if (!e.repeat) keys.jump = true;
+    } else if (e.code === 'KeyE' || e.code === 'Enter') {
+      if (rhythm.active && !e.repeat) {
+        e.preventDefault();
+        attemptRhythmPulse();
+      }
     } else if (e.code === 'Space') {
       e.preventDefault();
       if (mode === 'start' || mode === 'gameover') {
         resetGame();
+      } else if (rhythm.active && !e.repeat) {
+        attemptRhythmPulse();
       } else if (!e.repeat) {
         startCharge();
       }
@@ -1106,6 +1227,11 @@
 
   startBtn.addEventListener('click', resetGame);
   restartBtn.addEventListener('click', resetGame);
+  pulseBtn.addEventListener('click', attemptRhythmPulse);
+  rhythmTrack.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    attemptRhythmPulse();
+  });
 
   // Initialize
   initSnow();

@@ -119,6 +119,117 @@ canvas {
   transition: width 40ms linear;
 }
 
+/* Rhythmic Solenoid Activation UI */
+.rhythm-wrap {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(90%, 380px);
+  background: rgba(6, 19, 31, 0.88);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px 12px;
+  z-index: 8;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+.rhythm-wrap.hit {
+  border-color: var(--cyan);
+  box-shadow: 0 0 22px rgba(56, 232, 255, 0.45);
+}
+
+.rhythm-wrap.miss {
+  border-color: var(--danger);
+  box-shadow: 0 0 22px rgba(255, 92, 119, 0.45);
+}
+
+.rhythm-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.rhythm-feedback {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cyan);
+}
+
+.rhythm-feedback.miss {
+  color: var(--danger);
+}
+
+.rhythm-track {
+  position: relative;
+  height: 20px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(56, 232, 255, 0.25);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.rhythm-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 38%;
+  width: 24%;
+  background: rgba(56, 232, 255, 0.28);
+  border-left: 2px solid var(--cyan);
+  border-right: 2px solid var(--cyan);
+}
+
+.rhythm-marker {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 8px;
+  margin-left: -4px;
+  left: 0%;
+  border-radius: 3px;
+  background: #ffffff;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.9);
+}
+
+.rhythm-progress-bar {
+  margin-top: 8px;
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.rhythm-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #1fc5e8, #5bf0ff);
+  transition: width 120ms ease-out;
+}
+
+.pulse-btn {
+  margin-top: 8px;
+  width: 100%;
+  border: 1px solid rgba(56, 232, 255, 0.45);
+  background: rgba(56, 232, 255, 0.14);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pulse-btn:hover {
+  background: rgba(56, 232, 255, 0.24);
+}
+
 /* Overlays */
 .overlay {
   position: absolute;
