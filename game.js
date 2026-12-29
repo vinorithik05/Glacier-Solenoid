@@ -110,6 +110,29 @@
   let mouseX = 0;
   let mouseY = 0;
 
+  // Solenoid coil, magnetic plunger & pin-lock mechanism
+  let solenoid = {
+    x: 0,
+    y: 0,
+    targetPolarity: -1, // Pairing requires opposite polarity block (- target needs + block)
+    plunger: 0,         // 0 = extended (locked), 1 = retracted (activated)
+    pinOffset: 0,       // 0 = pin engaged, 1 = pin retracted
+    unlocked: false,
+    pairedBlock: null
+  };
+
+  function setupSolenoid(platform) {
+    solenoid = {
+      x: platform.x + platform.width - 54,
+      y: GROUND_Y - 46,
+      targetPolarity: Math.random() > 0.5 ? 1 : -1,
+      plunger: 0,
+      pinOffset: 0,
+      unlocked: false,
+      pairedBlock: null
+    };
+  }
+
   function spawnMagneticBlocks(baseX) {
     return [
       { x: baseX + 110, y: 270, vx: 0, vy: 0, w: 36, h: 36, polarity: 1 },   // +
@@ -177,6 +200,7 @@
     p0.hasCore = false;
     const p1 = spawnNextPlatform(p0);
     platforms = [p0, p1];
+    setupSolenoid(p0);
     magBlocks = spawnMagneticBlocks(p0.x + p0.width - 40);
     draggedBlock = null;
 
@@ -229,6 +253,17 @@
 
   function startCharge() {
     if (mode !== 'idle') return;
+    if (!solenoid.unlocked) {
+      const needed = solenoid.targetPolarity === 1 ? '-' : '+';
+      floatingText = {
+        text: `PAIR A [${needed}] BLOCK TO UNLOCK`,
+        x: solenoid.x + 20,
+        y: solenoid.y - 18,
+        life: 1.0,
+        color: '#ffb84d'
+      };
+      return;
+    }
     isHolding = true;
     mode = 'charging';
     bridge.x = platforms[0].x + platforms[0].width - 6;
@@ -465,6 +500,60 @@
     }
   }
 
+  function updateSolenoid(dt) {
+    if (!solenoid.unlocked) {
+      // Check if any opposite-polarity magnetic block is brought close to the coil
+      const cx = solenoid.x + 20;
+      const cy = solenoid.y + 18;
+      for (const b of magBlocks) {
+        const bx = b.x + b.w / 2;
+        const by = b.y + b.h / 2;
+        const dist = Math.hypot(bx - cx, by - cy);
+        if (dist < 62) {
+          if (b.polarity !== solenoid.targetPolarity) {
+            // Correct magnetic pairing! Activate solenoid
+            solenoid.unlocked = true;
+            solenoid.pairedBlock = b;
+            if (draggedBlock === b) draggedBlock = null;
+            burst(cx, cy, '#38e8ff', 28);
+            floatingText = {
+              text: 'SOLENOID ACTIVE • BRIDGE UNLOCKED',
+              x: cx,
+              y: solenoid.y - 22,
+              life: 1.4,
+              color: '#38e8ff'
+            };
+            perfectFlash = 0.7;
+            break;
+          } else if (b !== draggedBlock) {
+            // Same polarity repels away from the coil
+            const dx = bx - cx;
+            const dy = by - cy;
+            const d = Math.max(1, dist);
+            b.vx += (dx / d) * 320 * dt;
+            b.vy += (dy / d) * 320 * dt;
+          }
+        }
+      }
+    }
+
+    // Animate plunger retraction & pin-lock release
+    const targetPlunger = solenoid.unlocked ? 1 : 0;
+    solenoid.plunger += (targetPlunger - solenoid.plunger) * Math.min(1, dt * 8);
+    solenoid.pinOffset += (targetPlunger - solenoid.pinOffset) * Math.min(1, dt * 9);
+
+    // Keep paired block gently seated in front of the activated coil
+    if (solenoid.unlocked && solenoid.pairedBlock && solenoid.pairedBlock !== draggedBlock) {
+      const b = solenoid.pairedBlock;
+      const seatX = solenoid.x - b.w - 4;
+      const seatY = solenoid.y + 2;
+      b.x += (seatX - b.x) * Math.min(1, dt * 10);
+      b.y += (seatY - b.y) * Math.min(1, dt * 10);
+      b.vx = 0;
+      b.vy = 0;
+    }
+  }
+
   function update(dt) {
     animTime += dt;
     // Snow always animates
@@ -500,6 +589,7 @@
 
     if (mode !== 'start') {
       updateMagneticBlocks(dt);
+      updateSolenoid(dt);
     }
 
     if (mode === 'idle') {
@@ -526,6 +616,9 @@
         bridge.active = false;
         bridge.length = 0;
         bridge.angle = -Math.PI / 2;
+        setupSolenoid(platforms[0]);
+        magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 40);
+        draggedBlock = null;
         mode = 'idle';
         updateHUD();
       }
@@ -872,11 +965,51 @@
     }
   }
 
+  function drawSolenoid() {
+    const sx = snap(solenoid.x - cameraX);
+    const sy = snap(solenoid.y);
+    const isPos = solenoid.targetPolarity === 1;
+    const poleColor = isPos ? '#d94862' : '#1b88d1';
+    const glowColor = solenoid.unlocked ? '#38e8ff' : '#ffb84d';
+
+    // Solenoid housing base bolted to ice platform
+    drawPixelRect(sx, sy + 32, 44, 14, '#0f283d');
+    drawPixelRect(sx + PX, sy + 34, 36, 10, '#1e4666');
+
+    // Magnetic plunger rod (slides inward when activated)
+    const pShift = snap(solenoid.plunger * 16);
+    drawPixelRect(sx - 18 + pShift, sy + 14, 24, 10, '#b9d8e8');
+    drawPixelRect(sx - 18 + pShift, sy + 14, 6, 10, '#eafcff');
+
+    // Copper/cyan solenoid coil windings
+    drawPixelRect(sx + 4, sy + 4, 36, 28, '#102436');
+    for (let cx = 8; cx <= 32; cx += 6) {
+      drawPixelRect(sx + cx, sy + 6, PX, 24, solenoid.unlocked ? '#38e8ff' : '#c97b3e');
+      drawPixelRect(sx + cx, sy + 6, PX, PX, solenoid.unlocked ? '#ffffff' : '#ffd19c');
+    }
+
+    // Required polarity badge above coil
+    drawPixelRect(sx + 10, sy - 16, 24, 16, '#0a1c2b');
+    drawPixelRect(sx + 12, sy - 14, 20, 12, poleColor);
+    drawPixelRect(sx + 16, sy - 9, 12, 2, '#ffffff');
+    if (isPos) {
+      drawPixelRect(sx + 21, sy - 13, 2, 10, '#ffffff');
+    }
+
+    // Pin-lock mechanism next to platform edge (retracts upward when unlocked)
+    const pinX = sx + 44;
+    const pinLift = snap(solenoid.pinOffset * 20);
+    drawPixelRect(pinX - 2, sy + 20, 10, 26, '#0d2233');
+    drawPixelRect(pinX, sy + 16 - pinLift, 6, 22, glowColor);
+    drawPixelRect(pinX + 1, sy + 12 - pinLift, 4, 4, '#ffffff');
+  }
+
   function render() {
     drawBackground();
     drawPlatforms();
     drawBridge();
     if (mode !== 'start') {
+      drawSolenoid();
       drawMagneticBlocks();
       drawPlayer();
     }
