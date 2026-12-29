@@ -447,6 +447,52 @@ h2 {
   background: rgba(56, 232, 255, 0.24);
 }
 
+/* Responsive polish for smaller screens */
+@media (max-width: 640px) {
+  .hud {
+    gap: 6px;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    flex-wrap: wrap;
+  }
+
+  .hud-card {
+    min-width: 56px;
+    padding: 4px 8px;
+  }
+
+  .value {
+    font-size: 13px;
+  }
+
+  .charge-wrap {
+    display: none;
+  }
+
+  .tutorial-banner {
+    top: 60px;
+    padding: 5px 10px;
+  }
+
+  .tutorial-text {
+    font-size: 11px;
+  }
+
+  .level-grid {
+    gap: 5px;
+  }
+
+  .level-card {
+    padding: 7px 2px;
+  }
+
+  .rhythm-wrap {
+    bottom: 10px;
+    padding: 8px 10px;
+  }
+}
+
 .controls-hint {
   margin-top: 18px;
   display: flex;
