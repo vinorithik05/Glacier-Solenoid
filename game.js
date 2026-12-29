@@ -27,6 +27,7 @@
   const openLevelsBtn = document.getElementById('openLevelsBtn');
   const openHowToBtn = document.getElementById('openHowToBtn');
   const openSettingsBtn = document.getElementById('openSettingsBtn');
+  const hudMenuBtn = document.getElementById('hudMenuBtn');
   const levelsBackBtn = document.getElementById('levelsBackBtn');
   const howToBackBtn = document.getElementById('howToBackBtn');
   const settingsBackBtn = document.getElementById('settingsBackBtn');
@@ -1888,6 +1889,20 @@
     if (screen) screen.classList.remove('hidden');
   }
 
+  function returnToMainMenu() {
+    mode = 'start';
+    draggedBlock = null;
+    isHolding = false;
+    resetRhythmUI();
+    hud.classList.add('hidden');
+    chargeWrap.classList.add('hidden');
+    tutorialBanner.classList.add('hidden');
+    gameOverScreen.classList.add('hidden');
+    updateLevelSelectUI();
+    showMenu(startScreen);
+  }
+
+  hudMenuBtn.addEventListener('click', returnToMainMenu);
   openLevelsBtn.addEventListener('click', () => showMenu(levelSelectScreen));
   openHowToBtn.addEventListener('click', () => showMenu(howToScreen));
   openSettingsBtn.addEventListener('click', () => showMenu(settingsScreen));
