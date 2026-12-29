@@ -161,8 +161,8 @@
     rhythm.active = true;
     rhythm.pos = 0.05;
     rhythm.dir = 1;
-    rhythm.speed = 1.0 + Math.min(0.75, bridges * 0.08);
-    const width = Math.max(0.16, 0.26 - bridges * 0.01);
+    rhythm.speed = 1.0 + Math.min(0.75, bridges * 0.08) + (level >= 4 ? 0.35 : 0);
+    const width = Math.max(level >= 4 ? 0.13 : 0.16, 0.26 - bridges * 0.01);
     rhythm.zoneStart = 0.32 + Math.random() * 0.18;
     rhythm.zoneEnd = rhythm.zoneStart + width;
     rhythm.progress = 0;
@@ -292,6 +292,20 @@
       }
       return;
     }
+    if (level === 4) {
+      tutorialBanner.classList.remove('hidden');
+      const sNum = bridges - 4;
+      labelEl.textContent = `LEVEL 4 • SOLENOID ${sNum} OF 3`;
+      if (!solenoid.pairedBlock && !solenoid.unlocked) {
+        const need = solenoid.targetPolarity === 1 ? '-' : '+';
+        tutorialText.textContent = `Complex puzzle! Pair [${need}] block amidst 6 magnets & moving platforms.`;
+      } else if (rhythm.active && !solenoid.unlocked) {
+        tutorialText.textContent = `Solenoid ${sNum}: Hit the faster pulse sequence!`;
+      } else {
+        tutorialText.textContent = `Solenoid ${sNum} active! Ride the platforms & cross the bridge.`;
+      }
+      return;
+    }
     tutorialBanner.classList.add('hidden');
   }
 
@@ -299,6 +313,35 @@
   let cornices = [];
   let snowHazards = [];
   let hazardTimer = 0;
+
+  function spawnLevel4Cornices(p0, p1) {
+    const gapStart = p0.x + p0.width;
+    const gapW = p1.x - gapStart;
+    return [
+      {
+        x: gapStart + gapW * 0.25 - 38,
+        y: GROUND_Y - 56,
+        w: 76,
+        h: 18,
+        baseX: gapStart + gapW * 0.25 - 38,
+        range: 36,
+        speed: 2.1,
+        phase: 0,
+        vx: 0
+      },
+      {
+        x: gapStart + gapW * 0.72 - 38,
+        y: GROUND_Y - 102,
+        w: 76,
+        h: 18,
+        baseX: gapStart + gapW * 0.72 - 38,
+        range: 42,
+        speed: 2.4,
+        phase: Math.PI,
+        vx: 0
+      }
+    ];
+  }
 
   function spawnLevel3Cornices(p0, p1) {
     const midX = p0.x + p0.width + (p1.x - (p0.x + p0.width)) * 0.5;
@@ -345,6 +388,17 @@
         { x: baseX + 215, y: 220, vx: 0, vy: 0, w: 36, h: 36, polarity: 1 },   // +
         { x: baseX + 295, y: 275, vx: 0, vy: 0, w: 36, h: 36, polarity: -1 },  // -
         { x: baseX + 370, y: 235, vx: 0, vy: 0, w: 36, h: 36, polarity: 1 }    // +
+      ];
+    }
+    if (preset === 'level4') {
+      // Level 4 complex polarity puzzle: 6 magnetic blocks in tight clusters
+      return [
+        { x: baseX + 45,  y: 220, vx: 0, vy: 0, w: 36, h: 36, polarity: 1 },   // +
+        { x: baseX + 115, y: 275, vx: 0, vy: 0, w: 36, h: 36, polarity: -1 },  // -
+        { x: baseX + 185, y: 215, vx: 0, vy: 0, w: 36, h: 36, polarity: 1 },   // +
+        { x: baseX + 255, y: 280, vx: 0, vy: 0, w: 36, h: 36, polarity: -1 },  // -
+        { x: baseX + 325, y: 225, vx: 0, vy: 0, w: 36, h: 36, polarity: 1 },   // +
+        { x: baseX + 395, y: 270, vx: 0, vy: 0, w: 36, h: 36, polarity: -1 }   // -
       ];
     }
     return [
@@ -991,11 +1045,24 @@
           cornices = spawnLevel3Cornices(platforms[0], platforms[1]);
           snowHazards = [];
           hazardTimer = 0.85;
-        } else {
-          level = 4 + Math.floor((bridges - 5) / 2);
+        } else if (bridges === 5 || bridges === 6 || bridges === 7) {
+          level = 4;
+          const sIdx = bridges - 4; // 1, 2, 3
           setupSolenoid(platforms[0]);
-          magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 40, 'default');
-          cornices = spawnLevel3Cornices(platforms[0], platforms[1]);
+          // Alternate polarity across the 3 solenoids: [-] -> [+] -> [-]
+          solenoid.targetPolarity = sIdx % 2 === 1 ? 1 : -1;
+          magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level4');
+          cornices = spawnLevel4Cornices(platforms[0], platforms[1]);
+          snowHazards = [];
+          hazardTimer = 0.8;
+          if (bridges === 5) {
+            floatingText = { text: 'LEVEL 4 • 3 SOLENOIDS & FAST SYNC', x: platforms[0].x + 170, y: GROUND_Y - 130, life: 1.8, color: '#38e8ff' };
+          }
+        } else {
+          level = 5 + Math.floor((bridges - 8) / 2);
+          setupSolenoid(platforms[0]);
+          magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 40, 'level4');
+          cornices = spawnLevel4Cornices(platforms[0], platforms[1]);
         }
         draggedBlock = null;
         mode = 'idle';
