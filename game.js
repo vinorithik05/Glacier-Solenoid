@@ -32,6 +32,27 @@
   const snap = (v) => Math.round(v / PX) * PX;
   const GROUND_Y = 396;
   const STORAGE_KEY = 'crevasse_bridge_solenoid_best';
+  const UNLOCK_KEY = 'crevasse_bridge_solenoid_unlocked';
+  const levelCards = document.querySelectorAll('.level-card');
+  let unlockedLevel = Math.max(1, Math.min(5, Number(localStorage.getItem(UNLOCK_KEY) || 1)));
+
+  function updateLevelSelectUI() {
+    levelCards.forEach((card) => {
+      const lvl = Number(card.dataset.level);
+      const isUnlocked = lvl <= unlockedLevel;
+      card.disabled = !isUnlocked;
+      card.classList.toggle('locked', !isUnlocked);
+    });
+  }
+
+  function unlockUpTo(lvl) {
+    const clamped = Math.max(1, Math.min(5, lvl));
+    if (clamped > unlockedLevel) {
+      unlockedLevel = clamped;
+      localStorage.setItem(UNLOCK_KEY, String(unlockedLevel));
+      updateLevelSelectUI();
+    }
+  }
 
   // Precomputed stars & distant mountain profiles for deterministic pixel-art scenery
   const stars = Array.from({ length: 48 }, () => ({
@@ -1073,6 +1094,7 @@
         // Level progression: Level 1 (1 crevasse) -> Level 2 (2 crevasses, 2 solenoids, 5 magnetic blocks)
         if (bridges === 1) {
           level = 2;
+          unlockUpTo(2);
           setupSolenoid(platforms[0]);
           solenoid.targetPolarity = 1; // Level 2, Solenoid 1: requires blue [-] block
           magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level2');
@@ -1084,6 +1106,7 @@
           magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level2');
         } else if (bridges === 3) {
           level = 3;
+          unlockUpTo(3);
           setupSolenoid(platforms[0]);
           solenoid.targetPolarity = 1; // Level 3, Pin-lock 1: requires blue [-] block
           magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level2');
@@ -1101,6 +1124,7 @@
           hazardTimer = 0.85;
         } else if (bridges === 5 || bridges === 6 || bridges === 7) {
           level = 4;
+          unlockUpTo(4);
           const sIdx = bridges - 4; // 1, 2, 3
           setupSolenoid(platforms[0]);
           // Alternate polarity across the 3 solenoids: [-] -> [+] -> [-]
@@ -1114,6 +1138,7 @@
           }
         } else if (bridges === 8 || bridges === 9 || bridges === 10) {
           level = 5;
+          unlockUpTo(5);
           const fIdx = bridges - 7; // 1, 2, 3
           setupSolenoid(platforms[0]);
           // Finale interconnected solenoids alternating [-] -> [+] -> [-]
@@ -1678,8 +1703,45 @@
     if (isHolding) releaseCharge();
   });
 
+  function startLevel(targetLvl) {
+    resetGame();
+    if (targetLvl <= 1) return;
+    level = targetLvl;
+    if (targetLvl === 2) {
+      bridges = 1;
+      solenoid.targetPolarity = 1;
+      magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level2');
+    } else if (targetLvl === 3) {
+      bridges = 3;
+      solenoid.targetPolarity = 1;
+      magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level2');
+      cornices = spawnLevel3Cornices(platforms[0], platforms[1]);
+      hazardTimer = 1.0;
+    } else if (targetLvl === 4) {
+      bridges = 5;
+      solenoid.targetPolarity = 1;
+      magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level4');
+      cornices = spawnLevel4Cornices(platforms[0], platforms[1]);
+      hazardTimer = 0.8;
+    } else if (targetLvl === 5) {
+      bridges = 8;
+      solenoid.targetPolarity = 1;
+      magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level4');
+      cornices = spawnLevel5Cornices(platforms[0], platforms[1]);
+      hazardTimer = 0.65;
+    }
+    updateHUD();
+    updateTutorialBanner();
+  }
+
   startBtn.addEventListener('click', resetGame);
   restartBtn.addEventListener('click', resetGame);
+  levelCards.forEach((card) => {
+    card.addEventListener('click', () => {
+      const lvl = Number(card.dataset.level);
+      if (lvl <= unlockedLevel) startLevel(lvl);
+    });
+  });
   pulseBtn.addEventListener('click', attemptRhythmPulse);
   rhythmTrack.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -1689,5 +1751,6 @@
   // Initialize
   initSnow();
   bestVal.textContent = best;
+  updateLevelSelectUI();
   requestAnimationFrame(loop);
 })();
