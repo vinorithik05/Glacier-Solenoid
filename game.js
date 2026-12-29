@@ -19,8 +19,72 @@
 
   const W = canvas.width;
   const H = canvas.height;
-  const GROUND_Y = 395;
+  const PX = 4; // Pixel-art grid size for crisp alpine visuals
+  const snap = (v) => Math.round(v / PX) * PX;
+  const GROUND_Y = 396;
   const STORAGE_KEY = 'crevasse_bridge_solenoid_best';
+
+  // Precomputed stars & distant mountain profiles for deterministic pixel-art scenery
+  const stars = Array.from({ length: 48 }, () => ({
+    x: snap(Math.random() * W),
+    y: snap(Math.random() * 210),
+    s: Math.random() > 0.75 ? PX * 2 : PX,
+    phase: Math.random() * Math.PI * 2
+  }));
+
+  function buildMountainProfile(count, span, baseY, minH, maxH) {
+    const peaks = [];
+    for (let i = 0; i < count; i++) {
+      peaks.push({
+        x: i * span,
+        w: span * (1.05 + (i % 3) * 0.2),
+        h: minH + ((i * 73) % 100) / 100 * (maxH - minH),
+        baseY
+      });
+    }
+    return peaks;
+  }
+
+  const farPeaks = buildMountainProfile(8, 190, 320, 120, 210);
+  const midPeaks = buildMountainProfile(9, 150, 360, 95, 165);
+  const nearPeaks = buildMountainProfile(10, 120, 396, 60, 115);
+
+  function drawPixelRect(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(snap(x), snap(y), snap(w), snap(h));
+  }
+
+  function drawPixelPeak(peak, offsetX, rockLight, rockDark, snowLight, snowShade) {
+    const px = peak.x - offsetX;
+    const halfW = peak.w / 2;
+    const topY = peak.baseY - peak.h;
+    const step = PX * 2;
+    const rows = Math.ceil(peak.h / step);
+
+    for (let r = 0; r < rows; r++) {
+      const t = r / rows;
+      const y = topY + r * step;
+      const w = Math.max(step, t * peak.w);
+      const left = px + halfW - w / 2;
+      const mid = px + halfW;
+
+      // Shadowed right slope
+      ctx.fillStyle = rockDark;
+      ctx.fillRect(snap(mid), snap(y), snap(w / 2), step);
+      // Lit left slope
+      ctx.fillStyle = rockLight;
+      ctx.fillRect(snap(left), snap(y), snap(w / 2 + step * 0.5), step);
+
+      // Jagged pixel snow cap on upper 42% of peak
+      if (t < 0.44) {
+        const jagged = ((r * 17 + Math.round(peak.x)) % 3) * PX;
+        ctx.fillStyle = snowLight;
+        ctx.fillRect(snap(left), snap(y), snap(w * 0.52), step);
+        ctx.fillStyle = snowShade;
+        ctx.fillRect(snap(mid - PX), snap(y), snap(w * 0.52 - jagged * 0.4), step);
+      }
+    }
+  }
 
   // Game state
   let mode = 'start'; // 'start' | 'idle' | 'charging' | 'lowering' | 'walking' | 'falling' | 'scrolling' | 'gameover'
@@ -179,6 +243,7 @@
   }
 
   function update(dt) {
+    animTime += dt;
     // Snow always animates
     for (const s of snow) {
       s.x += s.vx * dt;
@@ -259,82 +324,149 @@
     }
   }
 
+  let animTime = 0;
+
   function drawBackground() {
-    // Sky gradient
-    const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#071828');
-    sky.addColorStop(0.55, '#0f2f47');
-    sky.addColorStop(1, '#05101a');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H);
-
-    // Subtle aurora band
-    ctx.save();
-    const aurora = ctx.createLinearGradient(0, 60, W, 190);
-    aurora.addColorStop(0, 'rgba(56, 232, 255, 0)');
-    aurora.addColorStop(0.4, 'rgba(56, 232, 255, 0.14)');
-    aurora.addColorStop(0.7, 'rgba(110, 255, 210, 0.08)');
-    aurora.addColorStop(1, 'rgba(56, 232, 255, 0)');
-    ctx.fillStyle = aurora;
-    ctx.beginPath();
-    ctx.moveTo(0, 90);
-    ctx.quadraticCurveTo(W * 0.3, 40, W * 0.65, 110);
-    ctx.quadraticCurveTo(W * 0.85, 150, W, 80);
-    ctx.lineTo(W, 200);
-    ctx.lineTo(0, 200);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    // Distant glacier ridges (parallax)
-    const ridgeOffset = -(cameraX * 0.12) % 320;
-    ctx.fillStyle = '#0a2234';
-    ctx.beginPath();
-    ctx.moveTo(0, H);
-    for (let x = ridgeOffset - 320; x < W + 320; x += 160) {
-      ctx.lineTo(x + 80, 240);
-      ctx.lineTo(x + 160, 310);
+    // Banded pixel-art alpine twilight sky
+    const bands = [
+      { y: 0, h: 72, c: '#071426' },
+      { y: 72, h: 68, c: '#0c223c' },
+      { y: 140, h: 64, c: '#133558' },
+      { y: 204, h: 60, c: '#1d4c73' },
+      { y: 264, h: 56, c: '#2d6a91' },
+      { y: 320, h: 80, c: '#4888ab' }
+    ];
+    for (const b of bands) {
+      ctx.fillStyle = b.c;
+      ctx.fillRect(0, b.y, W, b.h);
     }
-    ctx.lineTo(W, H);
-    ctx.closePath();
-    ctx.fill();
 
-    // Perfect flash
+    // Pixel stars
+    for (const st of stars) {
+      const tw = 0.45 + 0.55 * Math.sin(animTime * 2.1 + st.phase);
+      ctx.fillStyle = `rgba(225, 248, 255, ${tw.toFixed(2)})`;
+      ctx.fillRect(st.x, st.y, st.s, st.s);
+    }
+
+    // Pixel alpine moon with soft stepped halo
+    const mx = 772;
+    const my = 88;
+    ctx.fillStyle = 'rgba(180, 236, 255, 0.14)';
+    ctx.fillRect(mx - 36, my - 36, 72, 72);
+    ctx.fillStyle = 'rgba(210, 245, 255, 0.22)';
+    ctx.fillRect(mx - 26, my - 26, 52, 52);
+    ctx.fillStyle = '#e8f9ff';
+    ctx.fillRect(mx - 18, my - 18, 36, 36);
+    ctx.fillStyle = '#bfe8f7';
+    ctx.fillRect(mx + 2, my - 14, 12, 12);
+    ctx.fillRect(mx - 12, my + 4, 8, 8);
+
+    // Pixel aurora curtains
+    for (let x = 0; x < W; x += PX * 3) {
+      const wave = Math.sin(x * 0.012 + animTime * 0.9) * 18 + Math.cos(x * 0.021 - animTime * 0.5) * 10;
+      const ay = snap(108 + wave);
+      const ah = snap(28 + Math.sin(x * 0.019 + animTime) * 10);
+      ctx.fillStyle = 'rgba(72, 245, 215, 0.13)';
+      ctx.fillRect(x, ay, PX * 3, ah);
+      ctx.fillStyle = 'rgba(120, 255, 240, 0.20)';
+      ctx.fillRect(x, ay + ah - PX * 2, PX * 3, PX * 2);
+    }
+
+    // Far snowy mountain range (parallax 0.08)
+    const farSpan = farPeaks.length * 190;
+    const farOff = ((cameraX * 0.08) % farSpan + farSpan) % farSpan;
+    for (const shift of [-farSpan, 0, farSpan]) {
+      for (const pk of farPeaks) {
+        drawPixelPeak(pk, farOff + shift, '#3f6e8f', '#254a68', '#d7f1ff', '#9ecae3');
+      }
+    }
+
+    // Mid snowy mountain range (parallax 0.2)
+    const midSpan = midPeaks.length * 150;
+    const midOff = ((cameraX * 0.2) % midSpan + midSpan) % midSpan;
+    for (const shift of [-midSpan, 0, midSpan]) {
+      for (const pk of midPeaks) {
+        drawPixelPeak(pk, midOff + shift, '#2c5675', '#19354d', '#e6f7ff', '#8dc1df');
+      }
+    }
+
+    // Near glacial ridges (parallax 0.35)
+    const nearSpan = nearPeaks.length * 120;
+    const nearOff = ((cameraX * 0.35) % nearSpan + nearSpan) % nearSpan;
+    for (const shift of [-nearSpan, 0, nearSpan]) {
+      for (const pk of nearPeaks) {
+        drawPixelPeak(pk, nearOff + shift, '#1c405c', '#10263a', '#d0f2ff', '#6aa9cc');
+      }
+    }
+
+    // Deep crevasse chasm background & rising icy mist
+    ctx.fillStyle = '#061524';
+    ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+    const mistBands = [
+      { y: GROUND_Y + 96, h: 48, c: 'rgba(56, 178, 224, 0.10)' },
+      { y: GROUND_Y + 116, h: 32, c: 'rgba(98, 222, 255, 0.14)' }
+    ];
+    for (const m of mistBands) {
+      ctx.fillStyle = m.c;
+      ctx.fillRect(0, m.y, W, m.h);
+    }
+
+    // Perfect solenoid lock flash
     if (perfectFlash > 0) {
-      ctx.fillStyle = `rgba(56, 232, 255, ${perfectFlash * 0.16})`;
+      ctx.fillStyle = `rgba(56, 232, 255, ${(perfectFlash * 0.18).toFixed(2)})`;
       ctx.fillRect(0, 0, W, H);
     }
   }
 
   function drawPlatforms() {
     for (const p of platforms) {
-      const sx = p.x - cameraX;
-      if (sx + p.width < -50 || sx > W + 50) continue;
+      const sx = snap(p.x - cameraX);
+      const pw = snap(p.width);
+      if (sx + pw < -50 || sx > W + 50) continue;
 
-      // Ice column
-      const grad = ctx.createLinearGradient(sx, GROUND_Y, sx, H);
-      grad.addColorStop(0, '#1c4b68');
-      grad.addColorStop(0.25, '#0f2c42');
-      grad.addColorStop(1, '#040c14');
-      ctx.fillStyle = grad;
-      ctx.fillRect(sx, GROUND_Y, p.width, H - GROUND_Y);
+      // Stratified frozen ice cliff body
+      drawPixelRect(sx, GROUND_Y, pw, H - GROUND_Y, '#12354f');
+      // Highlighted left bevel edge
+      drawPixelRect(sx, GROUND_Y + 12, PX * 2, H - GROUND_Y - 12, '#1f5578');
+      // Shadowed right bevel edge
+      drawPixelRect(sx + pw - PX * 2, GROUND_Y + 12, PX * 2, H - GROUND_Y - 12, '#0a2133');
 
-      // Snow cap
-      ctx.fillStyle = '#c8f2ff';
-      ctx.fillRect(sx, GROUND_Y, p.width, 7);
+      // Horizontal glacial ice strata bands
+      drawPixelRect(sx + PX * 2, GROUND_Y + 24, pw - PX * 4, 16, '#1a4a6b');
+      drawPixelRect(sx + PX * 2, GROUND_Y + 56, pw - PX * 4, 24, '#0e2b42');
+      drawPixelRect(sx + PX * 2, GROUND_Y + 96, pw - PX * 4, 28, '#091c2b');
 
-      // Edge solenoid emitter accent
-      ctx.fillStyle = 'rgba(56, 232, 255, 0.25)';
-      ctx.fillRect(sx, GROUND_Y + 7, p.width, 2);
+      // Pixel ice cracks / facets
+      for (let ox = 16; ox < pw - 20; ox += 32) {
+        drawPixelRect(sx + ox, GROUND_Y + 28, PX, 20, '#3a88b0');
+        drawPixelRect(sx + ox + PX, GROUND_Y + 44, PX, 16, '#26688c');
+      }
+
+      // Thick pixel snow cap
+      drawPixelRect(sx - PX, GROUND_Y - PX, pw + PX * 2, PX * 2, '#f0fbff');
+      drawPixelRect(sx - PX, GROUND_Y + PX, pw + PX * 2, PX * 2, '#b9e8fa');
+
+      // Overhanging pixel snow tufts & hanging icicles
+      for (let ox = 0; ox < pw; ox += PX * 4) {
+        const tuft = ((ox * 13 + Math.round(p.x)) % 3) + 1;
+        drawPixelRect(sx + ox, GROUND_Y + PX * 3, PX * 2, tuft * PX, '#78c9e8');
+        if (ox % (PX * 8) === 0 && ox > 0 && ox < pw - PX * 4) {
+          drawPixelRect(sx + ox, GROUND_Y + PX * (3 + tuft), PX, PX * 2, '#d8f6ff');
+        }
+      }
+
+      // Glowing solenoid anchor emitter at platform edge
+      drawPixelRect(sx + pw - PX * 2, GROUND_Y - PX * 2, PX * 2, PX * 4, '#38e8ff');
+      drawPixelRect(sx + pw - PX, GROUND_Y - PX, PX, PX * 2, '#ffffff');
 
       // Core target pad
       if (p.hasCore) {
-        const cx = sx + p.coreOffset - p.coreWidth / 2;
-        ctx.fillStyle = '#38e8ff';
-        ctx.shadowColor = '#38e8ff';
-        ctx.shadowBlur = 12;
-        ctx.fillRect(cx, GROUND_Y - 2, p.coreWidth, 8);
-        ctx.shadowBlur = 0;
+        const cx = snap(sx + p.coreOffset - p.coreWidth / 2);
+        const cw = snap(p.coreWidth);
+        ctx.fillStyle = 'rgba(56, 232, 255, 0.32)';
+        ctx.fillRect(cx - PX, GROUND_Y - PX * 2, cw + PX * 2, PX * 4);
+        drawPixelRect(cx, GROUND_Y - PX, cw, PX * 2, '#38e8ff');
+        drawPixelRect(cx + PX, GROUND_Y - PX, Math.max(PX, cw - PX * 2), PX, '#eafcff');
       }
     }
   }
@@ -342,92 +474,87 @@
   function drawBridge() {
     if (!bridge.active || bridge.length <= 0) return;
 
-    const sx = bridge.x - cameraX;
+    const sx = snap(bridge.x - cameraX);
+    const len = snap(bridge.length);
     ctx.save();
-    ctx.translate(sx, GROUND_Y + 2);
+    ctx.translate(sx, GROUND_Y);
     ctx.rotate(bridge.angle);
 
-    // Magnetic beam glow
-    ctx.strokeStyle = 'rgba(56, 232, 255, 0.35)';
-    ctx.lineWidth = 10;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(bridge.length, 0);
-    ctx.stroke();
+    // Outer pixel frost aura
+    ctx.fillStyle = 'rgba(56, 232, 255, 0.25)';
+    ctx.fillRect(0, -PX * 2, len, PX * 4);
 
-    // Solenoid core rail
-    ctx.strokeStyle = '#eafcff';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(bridge.length, 0);
-    ctx.stroke();
+    // Crystalline ice bridge deck
+    ctx.fillStyle = '#4ad8ff';
+    ctx.fillRect(0, -PX, len, PX * 2);
 
-    // Coil rings along the bridge
-    ctx.strokeStyle = '#38e8ff';
-    ctx.lineWidth = 2;
-    for (let d = 14; d < bridge.length; d += 18) {
-      ctx.beginPath();
-      ctx.moveTo(d, -6);
-      ctx.lineTo(d, 6);
-      ctx.stroke();
+    // Bright frosted top edge
+    ctx.fillStyle = '#e8fbff';
+    ctx.fillRect(0, -PX, len, PX);
+
+    // Solenoid coil ribs along the ice bridge
+    for (let d = PX * 2; d < len - PX; d += PX * 4) {
+      ctx.fillStyle = '#0e4c6b';
+      ctx.fillRect(d, -PX * 1.5, PX, PX * 3);
+      ctx.fillStyle = '#9cf5ff';
+      ctx.fillRect(d + PX, -PX * 2, PX, PX);
     }
+
+    // Glowing anchor tip
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(len - PX * 2, -PX * 1.5, PX * 2, PX * 3);
 
     ctx.restore();
   }
 
   function drawPlayer() {
-    const sx = player.x - cameraX;
-    const sy = player.y - player.radius;
+    const sx = snap(player.x - cameraX);
+    const sy = snap(player.y - player.radius);
 
-    // Glow
-    ctx.save();
-    ctx.fillStyle = 'rgba(56, 232, 255, 0.25)';
-    ctx.beginPath();
-    ctx.arc(sx, sy, player.radius + 7, 0, Math.PI * 2);
-    ctx.fill();
+    // Pixel aura
+    ctx.fillStyle = 'rgba(56, 232, 255, 0.22)';
+    ctx.fillRect(sx - 16, sy - 16, 32, 32);
 
-    // Rover body
-    ctx.fillStyle = '#eaf6ff';
-    ctx.beginPath();
-    ctx.roundRect(sx - 12, sy - 11, 24, 20, 6);
-    ctx.fill();
+    // Rover body (pixel-art)
+    drawPixelRect(sx - 12, sy - 12, 24, 20, '#eaf6ff');
+    drawPixelRect(sx - 12, sy + 4, 24, 4, '#99c7de');
 
-    // Visor / coil eye
-    ctx.fillStyle = '#38e8ff';
-    ctx.fillRect(sx - 1, sy - 6, 10, 6);
+    // Antenna
+    drawPixelRect(sx - 8, sy - 18, PX, 6, '#7cb8d4');
+    drawPixelRect(sx - 8, sy - 20, PX, PX, '#38e8ff');
+
+    // Glowing cyan visor
+    drawPixelRect(sx, sy - 8, 12, 8, '#0c2d42');
+    drawPixelRect(sx + 2, sy - 6, 8, PX, '#38e8ff');
 
     // Treads
-    ctx.fillStyle = '#123146';
-    ctx.fillRect(sx - 13, sy + 7, 26, 6);
-    ctx.restore();
+    drawPixelRect(sx - 14, sy + 8, 28, 6, '#123146');
+    drawPixelRect(sx - 10, sy + 10, PX, PX, '#38e8ff');
+    drawPixelRect(sx + 6, sy + 10, PX, PX, '#38e8ff');
   }
 
   function drawParticlesAndSnow() {
+    // Crisp square pixel snowflakes
     for (const s of snow) {
-      ctx.fillStyle = `rgba(220, 246, 255, ${s.a})`;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      ctx.fill();
+      const sz = s.r > 2.2 ? PX * 1.5 : PX;
+      ctx.fillStyle = `rgba(225, 248, 255, ${s.a.toFixed(2)})`;
+      ctx.fillRect(snap(s.x), snap(s.y), sz, sz);
     }
 
     for (const p of particles) {
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
       ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x - cameraX, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(snap(p.x - cameraX), snap(p.y), PX, PX);
     }
     ctx.globalAlpha = 1;
 
     if (floatingText) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, floatingText.life);
-      ctx.font = 'bold 16px Segoe UI, sans-serif';
+      ctx.font = 'bold 16px monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = floatingText.color;
-      ctx.fillText(floatingText.text, floatingText.x - cameraX, floatingText.y);
+      ctx.fillText(floatingText.text, snap(floatingText.x - cameraX), snap(floatingText.y));
       ctx.restore();
     }
   }
