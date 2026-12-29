@@ -666,42 +666,40 @@
   }
 
   function getSupportY(x, prevY, currY) {
-    // Check frozen platforms
+    let bestY = null;
+    let bestCornice = null;
+    const footHalfW = player.w * 0.42;
+
+    const trySurface = (surfaceY, leftX, rightX, cornice = null) => {
+      if (x + footHalfW >= leftX && x - footHalfW <= rightX) {
+        if (prevY <= surfaceY + 14 && currY >= surfaceY - 1) {
+          if (bestY === null || surfaceY < bestY) {
+            bestY = surfaceY;
+            bestCornice = cornice;
+          }
+        }
+      }
+    };
+
+    // Frozen platforms
     for (const p of platforms) {
-      if (x + player.w * 0.4 >= p.x && x - player.w * 0.4 <= p.x + p.width) {
-        if (prevY <= GROUND_Y + 8 && currY >= GROUND_Y) {
-          return GROUND_Y;
-        }
-      }
+      trySurface(GROUND_Y, p.x - 4, p.x + p.width + 4, null);
     }
-    // Check deployed horizontal ice bridge (solid & walkable once formed)
+    // Deployed horizontal ice bridge (with generous seam overlap so player never slips at edges)
     if (bridge.active && bridge.length > 0 && (bridge.solid || Math.abs(bridge.angle) < 0.08)) {
-      if (x + player.w * 0.35 >= bridge.x && x - player.w * 0.35 <= bridge.x + bridge.length) {
-        if (prevY <= GROUND_Y + 10 && currY >= GROUND_Y) {
-          return GROUND_Y;
-        }
-      }
+      trySurface(GROUND_Y, bridge.x - 8, bridge.x + bridge.length + 8, null);
     }
-    // Check moving snow cornices
+    // Moving snow cornices
     for (const c of cornices) {
-      if (x + player.w * 0.35 >= c.x && x - player.w * 0.35 <= c.x + c.w) {
-        if (prevY <= c.y + 10 && currY >= c.y) {
-          // Ride along with the moving cornice horizontally
-          player.ridingCornice = c;
-          return c.y;
-        }
-      }
+      trySurface(c.y, c.x - 2, c.x + c.w + 2, c);
     }
-    player.ridingCornice = null;
-    // Check magnetic blocks as solid mini-platforms
+    // Magnetic blocks as solid mini-platforms
     for (const b of magBlocks) {
-      if (x + player.w * 0.35 >= b.x && x - player.w * 0.35 <= b.x + b.w) {
-        if (prevY <= b.y + 8 && currY >= b.y) {
-          return b.y;
-        }
-      }
+      trySurface(b.y, b.x, b.x + b.w, null);
     }
-    return null;
+
+    player.ridingCornice = bestCornice;
+    return bestY;
   }
 
   function updateMagneticBlocks(dt) {
@@ -757,6 +755,32 @@
       }
     }
 
+    // Two relaxation passes to eliminate magnetic block overlap in tight clusters
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < magBlocks.length; i++) {
+        for (let j = i + 1; j < magBlocks.length; j++) {
+          const a = magBlocks[i];
+          const b = magBlocks[j];
+          const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+          const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+          if (ox > 0 && oy > 0) {
+            const sepX = ox < oy;
+            if (sepX) {
+              const dir = (a.x + a.w / 2) < (b.x + b.w / 2) ? -1 : 1;
+              const push = ox * 0.52;
+              if (a !== draggedBlock) a.x += dir * push;
+              if (b !== draggedBlock) b.x -= dir * push;
+            } else {
+              const dir = (a.y + a.h / 2) < (b.y + b.h / 2) ? -1 : 1;
+              const push = oy * 0.52;
+              if (a !== draggedBlock) a.y += dir * push;
+              if (b !== draggedBlock) b.y -= dir * push;
+            }
+          }
+        }
+      }
+    }
+
     // Integrate, damp, and keep blocks in playable area
     for (const b of magBlocks) {
       if (b === draggedBlock) {
@@ -771,8 +795,8 @@
         b.vy *= Math.pow(0.08, dt);
       }
 
-      // Clamp to vertical viewport & horizontal camera band
-      b.y = Math.max(56, Math.min(GROUND_Y - b.h + 12, b.y));
+      // Clamp to vertical viewport & horizontal camera band (prevent falling below ground line)
+      b.y = Math.max(56, Math.min(GROUND_Y - b.h, b.y));
       b.x = Math.max(cameraX + 12, Math.min(cameraX + W - b.w - 12, b.x));
     }
   }
@@ -965,14 +989,15 @@
       h.y += h.vy * dt;
       h.vy = Math.min(460, h.vy + 220 * dt);
 
-      // Explorer collision detection
+      // Explorer collision detection (fair 3px inset hitbox)
+      const inset = 3;
       if (
         mode !== 'gameover' &&
         mode !== 'falling' &&
-        px < h.x + h.w &&
-        px + pw > h.x &&
-        py < h.y + h.h &&
-        py + ph > h.y
+        px + inset < h.x + h.w - inset &&
+        px + pw - inset > h.x + inset &&
+        py + inset < h.y + h.h - inset &&
+        py + ph - inset > h.y + inset
       ) {
         burst(h.x + h.w / 2, h.y + h.h / 2, '#ff5c77', 16);
         snowHazards.splice(i, 1);
