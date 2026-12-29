@@ -35,6 +35,51 @@
   const snap = (v) => Math.round(v / PX) * PX;
   const GROUND_Y = 396;
   const STORAGE_KEY = 'crevasse_bridge_solenoid_best';
+
+  // Procedural Web Audio sound effects (no external assets required)
+  let audioCtx = null;
+  function getAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playTone(freqStart, freqEnd, duration, type = 'triangle', volume = 0.12) {
+    const ac = getAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freqStart, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + duration);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  const sfx = {
+    jump() { playTone(260, 520, 0.12, 'triangle', 0.11); },
+    magnet() { playTone(190, 380, 0.16, 'sine', 0.12); },
+    pulseHit() {
+      playTone(540, 880, 0.12, 'sine', 0.12);
+      playTone(720, 1080, 0.1, 'triangle', 0.08);
+    },
+    pulseMiss() { playTone(180, 95, 0.16, 'sawtooth', 0.09); },
+    bridgeLock() {
+      playTone(440, 660, 0.16, 'triangle', 0.1);
+      setTimeout(() => playTone(660, 990, 0.22, 'sine', 0.11), 90);
+    },
+    collision() { playTone(140, 52, 0.22, 'sawtooth', 0.14); }
+  };
   const UNLOCK_KEY = 'crevasse_bridge_solenoid_unlocked';
   const levelCards = document.querySelectorAll('.level-card');
   let unlockedLevel = Math.max(1, Math.min(5, Number(localStorage.getItem(UNLOCK_KEY) || 1)));
@@ -211,6 +256,7 @@
       rhythmWrap.classList.add('hit');
       rhythmFeedback.classList.remove('miss');
       rhythmFeedback.textContent = `SYNC HIT! ${rhythm.progress}%`;
+      sfx.pulseHit();
       burst(cx, cy, '#38e8ff', 14);
       floatingText = { text: 'SYNC +25%', x: cx, y: solenoid.y - 20, life: 0.7, color: '#38e8ff' };
 
@@ -247,6 +293,7 @@
       rhythmWrap.classList.add('miss');
       rhythmFeedback.classList.add('miss');
       rhythmFeedback.textContent = `MISS! ${rhythm.progress}%`;
+      sfx.pulseMiss();
       burst(cx, cy, '#ff5c77', 10);
       floatingText = { text: 'MISS!', x: cx, y: solenoid.y - 20, life: 0.65, color: '#ff5c77' };
     }
@@ -861,7 +908,8 @@
       player.grounded = false;
       player.coyote = 0;
       keys.jump = false;
-      burst(player.x, player.y, '#c8f2ff', 6);
+      sfx.jump();
+      burst(player.x, player.y, '#c8f2ff', 8);
     }
 
     // Apply gravity & integrate
@@ -930,6 +978,7 @@
             // Correct magnetic pairing! Begin rhythmic solenoid sync
             solenoid.pairedBlock = b;
             if (draggedBlock === b) draggedBlock = null;
+            sfx.magnet();
             burst(cx, cy, '#38e8ff', 18);
             floatingText = {
               text: 'PAIRED! SYNC PULSE (E / CLICK)',
@@ -1027,7 +1076,8 @@
         py + inset < h.y + h.h - inset &&
         py + ph - inset > h.y + inset
       ) {
-        burst(h.x + h.w / 2, h.y + h.h / 2, '#ff5c77', 16);
+        sfx.collision();
+        burst(h.x + h.w / 2, h.h / 2 + h.y, '#ff5c77', 16);
         snowHazards.splice(i, 1);
         floatingText = { text: 'HIT BY SNOW HAZARD!', x: player.x, y: player.y - 44, life: 1.0, color: '#ff5c77' };
         mode = 'falling';
@@ -1101,6 +1151,7 @@
         bridge.autoSpan = false;
         bridges += 1;
         score += 2;
+        sfx.bridgeLock();
         if (score > best) {
           best = score;
           localStorage.setItem(STORAGE_KEY, String(best));
@@ -1437,7 +1488,10 @@
 
     ctx.save();
     ctx.translate(sx, feetY + bob);
-    ctx.scale(player.facing, 1);
+    // Squash & stretch based on vertical velocity for lively pixel animation
+    const stretchY = player.grounded ? 1 : (player.vy < -60 ? 1.12 : 0.94);
+    const squashX = 1 / stretchY;
+    ctx.scale(player.facing * squashX, stretchY);
 
     // Subtle soft aura around explorer
     ctx.fillStyle = 'rgba(56, 232, 255, 0.14)';
