@@ -35,8 +35,8 @@ body {
   aspect-ratio: 16 / 9;
   border-radius: 14px;
   overflow: hidden;
-  border: 1px solid var(--border);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 36px rgba(56, 232, 255, 0.12);
+  border: 2px solid rgba(90, 238, 255, 0.5);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 0 42px rgba(56, 232, 255, 0.18);
   background: var(--bg-deep);
 }
 
@@ -46,6 +46,7 @@ canvas {
   height: 100%;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+  filter: contrast(1.06) brightness(1.04) saturate(1.08);
 }
 
 .hidden {
@@ -65,14 +66,15 @@ canvas {
 }
 
 .hud-card {
-  background: rgba(6, 19, 31, 0.72);
-  border: 1px solid rgba(56, 232, 255, 0.28);
+  background: rgba(4, 15, 26, 0.86);
+  border: 1px solid rgba(90, 238, 255, 0.42);
   border-radius: 8px;
   padding: 6px 14px;
   display: flex;
   flex-direction: column;
   min-width: 82px;
-  backdrop-filter: blur(4px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
 }
 
 .hud-back-btn {
@@ -107,9 +109,10 @@ canvas {
 
 .value {
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--cyan);
   line-height: 1.15;
+  text-shadow: 0 0 10px rgba(56, 232, 255, 0.35);
 }
 
 .polarity-pos {
