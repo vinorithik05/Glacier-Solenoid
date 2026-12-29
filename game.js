@@ -161,8 +161,8 @@
     rhythm.active = true;
     rhythm.pos = 0.05;
     rhythm.dir = 1;
-    rhythm.speed = 1.0 + Math.min(0.75, bridges * 0.08) + (level >= 4 ? 0.35 : 0);
-    const width = Math.max(level >= 4 ? 0.13 : 0.16, 0.26 - bridges * 0.01);
+    rhythm.speed = 1.0 + Math.min(0.75, bridges * 0.08) + (level >= 4 ? 0.35 : 0) + (level >= 5 ? 0.45 : 0);
+    const width = Math.max(level >= 5 ? 0.11 : (level >= 4 ? 0.13 : 0.16), 0.26 - bridges * 0.01);
     rhythm.zoneStart = 0.32 + Math.random() * 0.18;
     rhythm.zoneEnd = rhythm.zoneStart + width;
     rhythm.progress = 0;
@@ -292,6 +292,20 @@
       }
       return;
     }
+    if (level === 5) {
+      tutorialBanner.classList.remove('hidden');
+      const fNum = bridges - 7;
+      labelEl.textContent = `LEVEL 5 FINALE • INTERCONNECTED SOLENOID ${fNum} OF 3`;
+      if (!solenoid.pairedBlock && !solenoid.unlocked) {
+        const need = solenoid.targetPolarity === 1 ? '-' : '+';
+        tutorialText.textContent = `FINALE! Pair [${need}] block amidst rapid hazards & dangerous cornices!`;
+      } else if (rhythm.active && !solenoid.unlocked) {
+        tutorialText.textContent = `RAPID PULSE ${fNum}/3! Sync the beam to power the final bridge!`;
+      } else {
+        tutorialText.textContent = `Finale bridge ${fNum}/3 locked! Sprint across the crevasse!`;
+      }
+      return;
+    }
     if (level === 4) {
       tutorialBanner.classList.remove('hidden');
       const sNum = bridges - 4;
@@ -313,6 +327,46 @@
   let cornices = [];
   let snowHazards = [];
   let hazardTimer = 0;
+
+  function spawnLevel5Cornices(p0, p1) {
+    const gapStart = p0.x + p0.width;
+    const gapW = p1.x - gapStart;
+    return [
+      {
+        x: gapStart + gapW * 0.2 - 34,
+        y: GROUND_Y - 52,
+        w: 68,
+        h: 18,
+        baseX: gapStart + gapW * 0.2 - 34,
+        range: 48,
+        speed: 2.9,
+        phase: 0,
+        vx: 0
+      },
+      {
+        x: gapStart + gapW * 0.52 - 34,
+        y: GROUND_Y - 108,
+        w: 68,
+        h: 18,
+        baseX: gapStart + gapW * 0.52 - 34,
+        range: 54,
+        speed: 3.2,
+        phase: 2.1,
+        vx: 0
+      },
+      {
+        x: gapStart + gapW * 0.82 - 34,
+        y: GROUND_Y - 68,
+        w: 68,
+        h: 18,
+        baseX: gapStart + gapW * 0.82 - 34,
+        range: 40,
+        speed: 2.7,
+        phase: 4.2,
+        vx: 0
+      }
+    ];
+  }
 
   function spawnLevel4Cornices(p0, p1) {
     const gapStart = p0.x + p0.width;
@@ -1058,11 +1112,44 @@
           if (bridges === 5) {
             floatingText = { text: 'LEVEL 4 • 3 SOLENOIDS & FAST SYNC', x: platforms[0].x + 170, y: GROUND_Y - 130, life: 1.8, color: '#38e8ff' };
           }
+        } else if (bridges === 8 || bridges === 9 || bridges === 10) {
+          level = 5;
+          const fIdx = bridges - 7; // 1, 2, 3
+          setupSolenoid(platforms[0]);
+          // Finale interconnected solenoids alternating [-] -> [+] -> [-]
+          solenoid.targetPolarity = fIdx % 2 === 1 ? 1 : -1;
+          magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level4');
+          cornices = spawnLevel5Cornices(platforms[0], platforms[1]);
+          snowHazards = [];
+          hazardTimer = 0.65;
+          if (bridges === 8) {
+            perfectFlash = 0.9;
+            floatingText = { text: 'LEVEL 5 FINALE • RAPID PULSES!', x: platforms[0].x + 170, y: GROUND_Y - 130, life: 2.0, color: '#38e8ff' };
+          }
+        } else if (bridges >= 11) {
+          // Victory! Completed all 5 levels
+          perfectFlash = 1.0;
+          burst(player.x, player.y - 20, '#38e8ff', 40);
+          burst(player.x, player.y - 20, '#ffb84d', 30);
+          score += 5;
+          if (score > best) {
+            best = score;
+            localStorage.setItem(STORAGE_KEY, String(best));
+          }
+          const badge = gameOverScreen.querySelector('.badge');
+          const heading = gameOverScreen.querySelector('h2');
+          if (badge) {
+            badge.textContent = 'EXPEDITION COMPLETE';
+            badge.classList.remove('danger');
+          }
+          if (heading) heading.textContent = 'ALL 5 LEVELS CONQUERED!';
+          triggerGameOver();
+          return;
         } else {
-          level = 5 + Math.floor((bridges - 8) / 2);
+          level = 5;
           setupSolenoid(platforms[0]);
           magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 40, 'level4');
-          cornices = spawnLevel4Cornices(platforms[0], platforms[1]);
+          cornices = spawnLevel5Cornices(platforms[0], platforms[1]);
         }
         draggedBlock = null;
         mode = 'idle';
