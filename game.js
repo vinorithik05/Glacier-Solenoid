@@ -1338,14 +1338,14 @@
   let animTime = 0;
 
   function drawBackground() {
-    // Banded pixel-art alpine twilight sky
+    // Banded pixel-art alpine twilight sky (high contrast for clear gameplay vision)
     const bands = [
-      { y: 0, h: 72, c: '#071426' },
-      { y: 72, h: 68, c: '#0c223c' },
-      { y: 140, h: 64, c: '#133558' },
-      { y: 204, h: 60, c: '#1d4c73' },
-      { y: 264, h: 56, c: '#2d6a91' },
-      { y: 320, h: 80, c: '#4888ab' }
+      { y: 0, h: 72, c: '#050f1e' },
+      { y: 72, h: 68, c: '#091a30' },
+      { y: 140, h: 64, c: '#0f2945' },
+      { y: 204, h: 60, c: '#163859' },
+      { y: 264, h: 56, c: '#204d70' },
+      { y: 320, h: 80, c: '#2d6387' }
     ];
     for (const b of bands) {
       ctx.fillStyle = b.c;
@@ -1491,16 +1491,20 @@
     ctx.translate(sx, GROUND_Y);
     ctx.rotate(bridge.angle);
 
-    // Outer pixel frost aura
-    ctx.fillStyle = 'rgba(56, 232, 255, 0.25)';
+    // Outer pixel frost aura (brighter when bridge is solid & walkable)
+    ctx.fillStyle = bridge.solid ? 'rgba(99, 255, 190, 0.28)' : 'rgba(56, 232, 255, 0.25)';
     ctx.fillRect(0, -PX * 2, len, PX * 4);
 
+    // Crisp dark underline for clear contrast over misty crevasse
+    ctx.fillStyle = '#061524';
+    ctx.fillRect(0, PX, len, PX);
+
     // Crystalline ice bridge deck
-    ctx.fillStyle = '#4ad8ff';
+    ctx.fillStyle = bridge.solid ? '#4ff5d0' : '#4ad8ff';
     ctx.fillRect(0, -PX, len, PX * 2);
 
     // Bright frosted top edge
-    ctx.fillStyle = '#e8fbff';
+    ctx.fillStyle = '#f2fdff';
     ctx.fillRect(0, -PX, len, PX);
 
     // Solenoid coil ribs along the ice bridge
@@ -1560,6 +1564,9 @@
       drawPixelRect(-5 + lOff, -4, 7, 4, '#241a18');
       drawPixelRect(1 + rOff, -4, 7, 4, '#241a18');
     }
+
+    // Crisp dark outline backing so explorer pops clearly against snow & sky
+    drawPixelRect(-10, -38, 20, 36, 'rgba(4, 14, 24, 0.55)');
 
     // Insulated expedition parka
     drawPixelRect(-8, -24, 16, 15, '#eaf6ff');
