@@ -23,6 +23,8 @@
   const rhythmMarker = document.getElementById('rhythmMarker');
   const rhythmProgressFill = document.getElementById('rhythmProgressFill');
   const pulseBtn = document.getElementById('pulseBtn');
+  const tutorialBanner = document.getElementById('tutorialBanner');
+  const tutorialText = document.getElementById('tutorialText');
 
   const W = canvas.width;
   const H = canvas.height;
@@ -240,7 +242,32 @@
     resetRhythmUI();
   }
 
-  function spawnMagneticBlocks(baseX) {
+  function updateTutorialBanner() {
+    if (mode === 'start' || mode === 'gameover' || bridges >= 1) {
+      tutorialBanner.classList.add('hidden');
+      return;
+    }
+    tutorialBanner.classList.remove('hidden');
+    if (!solenoid.pairedBlock && !solenoid.unlocked) {
+      const need = solenoid.targetPolarity === 1 ? '-' : '+';
+      tutorialText.textContent = `Step 1: Drag the [${need}] magnetic block onto the Solenoid coil`;
+    } else if (rhythm.active && !solenoid.unlocked) {
+      tutorialText.textContent = 'Step 2: Press E / Enter or click PULSE when the marker hits the cyan zone';
+    } else if (solenoid.unlocked && !bridge.solid) {
+      tutorialText.textContent = 'Ice bridge forming across the crevasse...';
+    } else {
+      tutorialText.textContent = 'Step 3: Run right (D / →) or Jump (W / ↑) across the ice bridge!';
+    }
+  }
+
+  function spawnMagneticBlocks(baseX, isTutorial = false) {
+    if (isTutorial) {
+      // Level 1 tutorial: exactly 2 magnetic blocks (+ and -)
+      return [
+        { x: baseX + 100, y: 265, vx: 0, vy: 0, w: 36, h: 36, polarity: 1 },  // +
+        { x: baseX + 200, y: 265, vx: 0, vy: 0, w: 36, h: 36, polarity: -1 }  // -
+      ];
+    }
     return [
       { x: baseX + 110, y: 270, vx: 0, vy: 0, w: 36, h: 36, polarity: 1 },   // +
       { x: baseX + 210, y: 230, vx: 0, vy: 0, w: 36, h: 36, polarity: -1 },  // -
@@ -303,13 +330,16 @@
     perfectFlash = 0;
     isHolding = false;
 
-    const p0 = createPlatform(70, 140);
+    const p0 = createPlatform(70, 170);
     p0.hasCore = false;
-    const p1 = spawnNextPlatform(p0);
+    // Level 1 tutorial: one easy crevasse & wide landing platform
+    const p1 = createPlatform(p0.x + p0.width + 125, 160);
     platforms = [p0, p1];
     setupSolenoid(p0);
-    magBlocks = spawnMagneticBlocks(p0.x + p0.width - 40);
+    solenoid.targetPolarity = -1; // Always pair with red [+] block in tutorial
+    magBlocks = spawnMagneticBlocks(p0.x + p0.width - 20, true);
     draggedBlock = null;
+    updateTutorialBanner();
 
     player.x = p0.x + p0.width - 44;
     player.y = GROUND_Y;
@@ -716,6 +746,7 @@
     if (mode !== 'start') {
       updateMagneticBlocks(dt);
       updateSolenoid(dt);
+      updateTutorialBanner();
     }
 
     // Animate auto-forming crystalline ice bridge when pin-lock opens

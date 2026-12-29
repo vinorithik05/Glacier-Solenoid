@@ -230,6 +230,33 @@ canvas {
   background: rgba(56, 232, 255, 0.24);
 }
 
+/* Level 1 Tutorial Banner */
+.tutorial-banner {
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(92%, 520px);
+  background: rgba(6, 19, 31, 0.84);
+  border: 1px solid rgba(56, 232, 255, 0.45);
+  border-radius: 8px;
+  padding: 7px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  pointer-events: none;
+  z-index: 6;
+  backdrop-filter: blur(4px);
+}
+
+.tutorial-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
 /* Overlays */
 .overlay {
   position: absolute;
