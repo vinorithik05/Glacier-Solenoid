@@ -99,6 +99,7 @@
   let mode = 'start'; // 'start' | 'idle' | 'charging' | 'lowering' | 'walking' | 'falling' | 'scrolling' | 'gameover'
   let score = 0;
   let bridges = 0;
+  let level = 1;
   let best = Number(localStorage.getItem(STORAGE_KEY) || 0);
   let cameraX = 0;
   let targetCameraX = 0;
@@ -243,29 +244,59 @@
   }
 
   function updateTutorialBanner() {
-    if (mode === 'start' || mode === 'gameover' || bridges >= 1) {
+    if (mode === 'start' || mode === 'gameover') {
       tutorialBanner.classList.add('hidden');
       return;
     }
-    tutorialBanner.classList.remove('hidden');
-    if (!solenoid.pairedBlock && !solenoid.unlocked) {
-      const need = solenoid.targetPolarity === 1 ? '-' : '+';
-      tutorialText.textContent = `Step 1: Drag the [${need}] magnetic block onto the Solenoid coil`;
-    } else if (rhythm.active && !solenoid.unlocked) {
-      tutorialText.textContent = 'Step 2: Press E / Enter or click PULSE when the marker hits the cyan zone';
-    } else if (solenoid.unlocked && !bridge.solid) {
-      tutorialText.textContent = 'Ice bridge forming across the crevasse...';
-    } else {
-      tutorialText.textContent = 'Step 3: Run right (D / →) or Jump (W / ↑) across the ice bridge!';
+    const labelEl = tutorialBanner.querySelector('.label');
+    if (level === 1 && bridges === 0) {
+      tutorialBanner.classList.remove('hidden');
+      labelEl.textContent = 'LEVEL 1 • TUTORIAL';
+      if (!solenoid.pairedBlock && !solenoid.unlocked) {
+        const need = solenoid.targetPolarity === 1 ? '-' : '+';
+        tutorialText.textContent = `Step 1: Drag the [${need}] magnetic block onto the Solenoid coil`;
+      } else if (rhythm.active && !solenoid.unlocked) {
+        tutorialText.textContent = 'Step 2: Press E / Enter or click PULSE when the marker hits the cyan zone';
+      } else if (solenoid.unlocked && !bridge.solid) {
+        tutorialText.textContent = 'Ice bridge forming across the crevasse...';
+      } else {
+        tutorialText.textContent = 'Step 3: Run right (D / →) or Jump (W / ↑) across the ice bridge!';
+      }
+      return;
     }
+    if (level === 2) {
+      tutorialBanner.classList.remove('hidden');
+      const crevasseNum = bridges === 1 ? 1 : 2;
+      labelEl.textContent = `LEVEL 2 • CREVASSE ${crevasseNum} OF 2`;
+      if (!solenoid.pairedBlock && !solenoid.unlocked) {
+        const need = solenoid.targetPolarity === 1 ? '-' : '+';
+        tutorialText.textContent = `Solenoid ${crevasseNum}: Pair a [${need}] block — watch out for same-polarity repulsion!`;
+      } else if (rhythm.active && !solenoid.unlocked) {
+        tutorialText.textContent = 'Sync the faster pulse to retract the pin-lock!';
+      } else {
+        tutorialText.textContent = `Bridge ${crevasseNum} locked! Cross to the next glacier ledge.`;
+      }
+      return;
+    }
+    tutorialBanner.classList.add('hidden');
   }
 
-  function spawnMagneticBlocks(baseX, isTutorial = false) {
-    if (isTutorial) {
+  function spawnMagneticBlocks(baseX, preset = 'default') {
+    if (preset === 'tutorial') {
       // Level 1 tutorial: exactly 2 magnetic blocks (+ and -)
       return [
         { x: baseX + 100, y: 265, vx: 0, vy: 0, w: 36, h: 36, polarity: 1 },  // +
         { x: baseX + 200, y: 265, vx: 0, vy: 0, w: 36, h: 36, polarity: -1 }  // -
+      ];
+    }
+    if (preset === 'level2') {
+      // Level 2 puzzle: 5 magnetic blocks with repulsion decoys
+      return [
+        { x: baseX + 60,  y: 230, vx: 0, vy: 0, w: 36, h: 36, polarity: 1 },   // +
+        { x: baseX + 135, y: 285, vx: 0, vy: 0, w: 36, h: 36, polarity: -1 },  // -
+        { x: baseX + 215, y: 220, vx: 0, vy: 0, w: 36, h: 36, polarity: 1 },   // +
+        { x: baseX + 295, y: 275, vx: 0, vy: 0, w: 36, h: 36, polarity: -1 },  // -
+        { x: baseX + 370, y: 235, vx: 0, vy: 0, w: 36, h: 36, polarity: 1 }    // +
       ];
     }
     return [
@@ -323,6 +354,7 @@
   function resetGame() {
     score = 0;
     bridges = 0;
+    level = 1;
     cameraX = 0;
     targetCameraX = 0;
     particles = [];
@@ -337,7 +369,7 @@
     platforms = [p0, p1];
     setupSolenoid(p0);
     solenoid.targetPolarity = -1; // Always pair with red [+] block in tutorial
-    magBlocks = spawnMagneticBlocks(p0.x + p0.width - 20, true);
+    magBlocks = spawnMagneticBlocks(p0.x + p0.width - 20, 'tutorial');
     draggedBlock = null;
     updateTutorialBanner();
 
@@ -800,11 +832,30 @@
         bridge.active = false;
         bridge.length = 0;
         bridge.angle = -Math.PI / 2;
-        setupSolenoid(platforms[0]);
-        magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 40);
+        bridge.autoSpan = false;
+        bridge.solid = false;
+
+        // Level progression: Level 1 (1 crevasse) -> Level 2 (2 crevasses, 2 solenoids, 5 magnetic blocks)
+        if (bridges === 1) {
+          level = 2;
+          setupSolenoid(platforms[0]);
+          solenoid.targetPolarity = 1; // Level 2, Solenoid 1: requires blue [-] block
+          magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level2');
+          floatingText = { text: 'LEVEL 2 • TWO CREVASSES', x: platforms[0].x + 160, y: GROUND_Y - 120, life: 1.6, color: '#38e8ff' };
+        } else if (bridges === 2) {
+          level = 2;
+          setupSolenoid(platforms[0]);
+          solenoid.targetPolarity = -1; // Level 2, Solenoid 2: requires red [+] block
+          magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level2');
+        } else {
+          level = 3 + Math.floor((bridges - 3) / 2);
+          setupSolenoid(platforms[0]);
+          magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 40, 'default');
+        }
         draggedBlock = null;
         mode = 'idle';
         updateHUD();
+        updateTutorialBanner();
       }
     } else if (mode === 'falling') {
       player.vy += 980 * dt;
