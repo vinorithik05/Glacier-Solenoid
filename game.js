@@ -7,6 +7,7 @@
   const chargeWrap = document.getElementById('chargeWrap');
   const chargeFill = document.getElementById('chargeFill');
   const scoreVal = document.getElementById('scoreVal');
+  const timerVal = document.getElementById('timerVal');
   const levelVal = document.getElementById('levelVal');
   const polarityVal = document.getElementById('polarityVal');
   const pulseVal = document.getElementById('pulseVal');
@@ -190,7 +191,15 @@
   let score = 0;
   let bridges = 0;
   let level = 1;
+  let elapsedTime = 0;
   let best = Number(localStorage.getItem(STORAGE_KEY) || 0);
+
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
   let cameraX = 0;
   let targetCameraX = 0;
   let isHolding = false;
@@ -604,6 +613,7 @@
     score = 0;
     bridges = 0;
     level = 1;
+    elapsedTime = 0;
     cameraX = 0;
     targetCameraX = 0;
     particles = [];
@@ -654,6 +664,7 @@
   function updateHUD() {
     levelVal.textContent = `${level}/5`;
     scoreVal.textContent = score;
+    timerVal.textContent = formatTime(elapsedTime);
     bestVal.textContent = best;
 
     const isPos = solenoid.targetPolarity === 1;
@@ -1173,7 +1184,9 @@
       perfectFlash = Math.max(0, perfectFlash - dt * 2.4);
     }
 
-    if (mode !== 'start') {
+    if (mode !== 'start' && mode !== 'gameover') {
+      elapsedTime += dt;
+      timerVal.textContent = formatTime(elapsedTime);
       updateMagneticBlocks(dt);
       updateSolenoid(dt);
       updateLevel3Hazards(dt);
