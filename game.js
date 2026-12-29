@@ -278,7 +278,55 @@
       }
       return;
     }
+    if (level === 3) {
+      tutorialBanner.classList.remove('hidden');
+      const pinNum = bridges === 3 ? 1 : 2;
+      labelEl.textContent = `LEVEL 3 • PIN-LOCK ${pinNum} OF 2`;
+      if (!solenoid.pairedBlock && !solenoid.unlocked) {
+        const need = solenoid.targetPolarity === 1 ? '-' : '+';
+        tutorialText.textContent = `Dodge falling snow! Pair [${need}] block & ride the moving cornice.`;
+      } else if (rhythm.active && !solenoid.unlocked) {
+        tutorialText.textContent = `Pin-lock ${pinNum}: Sync the pulse to shatter the lock!`;
+      } else {
+        tutorialText.textContent = `Pin-lock ${pinNum} open! Cross the ice bridge carefully.`;
+      }
+      return;
+    }
     tutorialBanner.classList.add('hidden');
+  }
+
+  // Level 3 moving snow cornices & falling snow hazards
+  let cornices = [];
+  let snowHazards = [];
+  let hazardTimer = 0;
+
+  function spawnLevel3Cornices(p0, p1) {
+    const midX = p0.x + p0.width + (p1.x - (p0.x + p0.width)) * 0.5;
+    return [
+      {
+        x: midX - 42,
+        y: GROUND_Y - 58,
+        w: 84,
+        h: 18,
+        baseX: midX - 42,
+        range: 46,
+        speed: 1.7,
+        phase: 0,
+        vx: 0
+      }
+    ];
+  }
+
+  function spawnSnowHazard() {
+    const x = cameraX + 120 + Math.random() * (W - 240);
+    snowHazards.push({
+      x,
+      y: -28,
+      w: 22,
+      h: 22,
+      vy: 140 + Math.random() * 90,
+      rot: 0
+    });
   }
 
   function spawnMagneticBlocks(baseX, preset = 'default') {
@@ -361,6 +409,9 @@
     floatingText = null;
     perfectFlash = 0;
     isHolding = false;
+    cornices = [];
+    snowHazards = [];
+    hazardTimer = 0;
 
     const p0 = createPlatform(70, 170);
     p0.hasCore = false;
@@ -502,6 +553,17 @@
         }
       }
     }
+    // Check moving snow cornices
+    for (const c of cornices) {
+      if (x + player.w * 0.35 >= c.x && x - player.w * 0.35 <= c.x + c.w) {
+        if (prevY <= c.y + 10 && currY >= c.y) {
+          // Ride along with the moving cornice horizontally
+          player.ridingCornice = c;
+          return c.y;
+        }
+      }
+    }
+    player.ridingCornice = null;
     // Check magnetic blocks as solid mini-platforms
     for (const b of magBlocks) {
       if (x + player.w * 0.35 >= b.x && x - player.w * 0.35 <= b.x + b.w) {
@@ -642,8 +704,12 @@
       player.y = supportY;
       player.vy = 0;
       player.grounded = true;
+      if (player.ridingCornice) {
+        player.x += player.ridingCornice.vx * dt;
+      }
     } else {
       player.grounded = false;
+      player.ridingCornice = null;
     }
 
     // Walk animation cycle
@@ -742,6 +808,66 @@
     }
   }
 
+  function updateLevel3Hazards(dt) {
+    // Move oscillating snow cornices
+    for (const c of cornices) {
+      const prevX = c.x;
+      c.phase += c.speed * dt;
+      c.x = c.baseX + Math.sin(c.phase) * c.range;
+      c.vx = dt > 0 ? (c.x - prevX) / dt : 0;
+    }
+
+    if (level >= 3 && (mode === 'idle' || mode === 'charging' || mode === 'lowering')) {
+      hazardTimer -= dt;
+      if (hazardTimer <= 0) {
+        spawnSnowHazard();
+        hazardTimer = Math.max(0.85, 1.8 - (level - 3) * 0.25);
+      }
+    }
+
+    // Update falling snow hazards & check collision with explorer + platforms
+    const px = player.x - player.w * 0.4;
+    const py = player.y - player.h;
+    const pw = player.w * 0.8;
+    const ph = player.h;
+
+    for (let i = snowHazards.length - 1; i >= 0; i--) {
+      const h = snowHazards[i];
+      h.y += h.vy * dt;
+      h.vy = Math.min(460, h.vy + 220 * dt);
+
+      // Explorer collision detection
+      if (
+        mode !== 'gameover' &&
+        mode !== 'falling' &&
+        px < h.x + h.w &&
+        px + pw > h.x &&
+        py < h.y + h.h &&
+        py + ph > h.y
+      ) {
+        burst(h.x + h.w / 2, h.y + h.h / 2, '#ff5c77', 16);
+        snowHazards.splice(i, 1);
+        floatingText = { text: 'HIT BY SNOW HAZARD!', x: player.x, y: player.y - 44, life: 1.0, color: '#ff5c77' };
+        mode = 'falling';
+        player.vy = -180;
+        continue;
+      }
+
+      // Shatter on platforms
+      let hitGround = false;
+      for (const p of platforms) {
+        if (h.x + h.w > p.x && h.x < p.x + p.width && h.y + h.h >= GROUND_Y) {
+          burst(h.x + h.w / 2, GROUND_Y, '#dff7ff', 10);
+          hitGround = true;
+          break;
+        }
+      }
+      if (hitGround || h.y > H + 40) {
+        snowHazards.splice(i, 1);
+      }
+    }
+  }
+
   function update(dt) {
     animTime += dt;
     // Snow always animates
@@ -778,6 +904,7 @@
     if (mode !== 'start') {
       updateMagneticBlocks(dt);
       updateSolenoid(dt);
+      updateLevel3Hazards(dt);
       updateTutorialBanner();
     }
 
@@ -847,10 +974,28 @@
           setupSolenoid(platforms[0]);
           solenoid.targetPolarity = -1; // Level 2, Solenoid 2: requires red [+] block
           magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level2');
+        } else if (bridges === 3) {
+          level = 3;
+          setupSolenoid(platforms[0]);
+          solenoid.targetPolarity = 1; // Level 3, Pin-lock 1: requires blue [-] block
+          magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level2');
+          cornices = spawnLevel3Cornices(platforms[0], platforms[1]);
+          snowHazards = [];
+          hazardTimer = 1.0;
+          floatingText = { text: 'LEVEL 3 • MOVING CORNICES & HAZARDS', x: platforms[0].x + 170, y: GROUND_Y - 125, life: 1.8, color: '#38e8ff' };
+        } else if (bridges === 4) {
+          level = 3;
+          setupSolenoid(platforms[0]);
+          solenoid.targetPolarity = -1; // Level 3, Pin-lock 2: requires red [+] block
+          magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 20, 'level2');
+          cornices = spawnLevel3Cornices(platforms[0], platforms[1]);
+          snowHazards = [];
+          hazardTimer = 0.85;
         } else {
-          level = 3 + Math.floor((bridges - 3) / 2);
+          level = 4 + Math.floor((bridges - 5) / 2);
           setupSolenoid(platforms[0]);
           magBlocks = spawnMagneticBlocks(platforms[0].x + platforms[0].width - 40, 'default');
+          cornices = spawnLevel3Cornices(platforms[0], platforms[1]);
         }
         draggedBlock = null;
         mode = 'idle';
@@ -1239,11 +1384,44 @@
     drawPixelRect(pinX + 1, sy + 12 - pinLift, 4, 4, '#ffffff');
   }
 
+  function drawLevel3Hazards() {
+    // Moving snow cornices
+    for (const c of cornices) {
+      const sx = snap(c.x - cameraX);
+      const sy = snap(c.y);
+      // Icy underside
+      drawPixelRect(sx + PX, sy + PX * 2, c.w - PX * 2, c.h - PX, '#1a4c6e');
+      drawPixelRect(sx + PX * 2, sy + c.h, c.w - PX * 4, PX * 2, '#0d2b42');
+      // Thick snow top
+      drawPixelRect(sx, sy, c.w, PX * 2, '#effbff');
+      drawPixelRect(sx, sy + PX, c.w, PX, '#b3e6f7');
+      // Hanging mini icicles
+      for (let ox = PX * 2; ox < c.w - PX * 2; ox += PX * 4) {
+        drawPixelRect(sx + ox, sy + c.h, PX, PX * 2, '#9ce4fa');
+      }
+    }
+
+    // Falling snow hazards (boulders / ice chunks)
+    for (const h of snowHazards) {
+      const sx = snap(h.x - cameraX);
+      const sy = snap(h.y);
+      // Subtle warning trail above
+      ctx.fillStyle = 'rgba(255, 92, 119, 0.25)';
+      ctx.fillRect(sx + 6, Math.max(0, sy - 26), h.w - 12, 22);
+      // Jagged pixel ice/snow boulder
+      drawPixelRect(sx, sy + PX, h.w, h.h - PX * 2, '#cfefff');
+      drawPixelRect(sx + PX, sy, h.w - PX * 2, h.h, '#eafaff');
+      drawPixelRect(sx + PX * 2, sy + h.h - PX * 2, h.w - PX * 3, PX, '#6ca9c9');
+      drawPixelRect(sx + PX, sy + PX, PX, PX, '#ffffff');
+    }
+  }
+
   function render() {
     drawBackground();
     drawPlatforms();
     drawBridge();
     if (mode !== 'start') {
+      drawLevel3Hazards();
       drawSolenoid();
       drawMagneticBlocks();
       drawPlayer();
