@@ -626,6 +626,7 @@
     updateHUD();
     startScreen.classList.add('hidden');
     gameOverScreen.classList.add('hidden');
+    nextLevelBtn.classList.add('hidden');
     hud.classList.remove('hidden');
     chargeWrap.classList.remove('hidden');
   }
@@ -1291,7 +1292,7 @@
             badge.classList.remove('danger');
           }
           if (heading) heading.textContent = 'ALL 5 LEVELS CONQUERED!';
-          triggerGameOver();
+          triggerGameOver(true);
           return;
         } else {
           level = 5;
@@ -1767,7 +1768,7 @@
         startCharge();
       }
     } else if (e.code === 'KeyR' && mode !== 'start') {
-      resetGame();
+      startLevel(level);
     }
   });
 
