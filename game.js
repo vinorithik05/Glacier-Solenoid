@@ -99,9 +99,24 @@
   let particles = [];
   let snow = [];
 
+  // Input state for explorer controls
+  const keys = { left: false, right: false, jump: false };
+
   // Entities
   let platforms = [];
-  let player = { x: 0, y: GROUND_Y, vy: 0, radius: 13 };
+  let player = {
+    x: 0,
+    y: GROUND_Y,
+    vx: 0,
+    vy: 0,
+    w: 20,
+    h: 32,
+    radius: 16,
+    facing: 1,
+    grounded: true,
+    walkCycle: 0,
+    coyote: 0
+  };
   let bridge = { x: 0, length: 0, angle: -Math.PI / 2, maxLen: 460, active: false };
 
   function initSnow() {
@@ -146,9 +161,14 @@
     const p1 = spawnNextPlatform(p0);
     platforms = [p0, p1];
 
-    player.x = p0.x + p0.width - 28;
+    player.x = p0.x + p0.width - 44;
     player.y = GROUND_Y;
+    player.vx = 0;
     player.vy = 0;
+    player.facing = 1;
+    player.grounded = true;
+    player.walkCycle = 0;
+    player.coyote = 0.1;
 
     bridge.x = p0.x + p0.width - 6;
     bridge.length = 0;
@@ -242,6 +262,109 @@
     gameOverScreen.classList.remove('hidden');
   }
 
+  function getSupportY(x, prevY, currY) {
+    // Check frozen platforms
+    for (const p of platforms) {
+      if (x + player.w * 0.4 >= p.x && x - player.w * 0.4 <= p.x + p.width) {
+        if (prevY <= GROUND_Y + 8 && currY >= GROUND_Y) {
+          return GROUND_Y;
+        }
+      }
+    }
+    // Check deployed horizontal ice bridge
+    if (bridge.active && bridge.length > 0 && Math.abs(bridge.angle) < 0.08) {
+      if (x + player.w * 0.35 >= bridge.x && x - player.w * 0.35 <= bridge.x + bridge.length) {
+        if (prevY <= GROUND_Y + 8 && currY >= GROUND_Y) {
+          return GROUND_Y;
+        }
+      }
+    }
+    return null;
+  }
+
+  function updateExplorer(dt) {
+    const accel = player.grounded ? 1900 : 1200;
+    const maxSpeed = 240;
+    const friction = player.grounded ? 14 : 4;
+    const gravity = 1280;
+    const jumpSpeed = -490;
+
+    // Smooth horizontal movement
+    if (keys.left && !keys.right) {
+      player.vx -= accel * dt;
+      player.facing = -1;
+    } else if (keys.right && !keys.left) {
+      player.vx += accel * dt;
+      player.facing = 1;
+    } else {
+      player.vx -= player.vx * Math.min(1, friction * dt);
+      if (Math.abs(player.vx) < 4) player.vx = 0;
+    }
+    player.vx = Math.max(-maxSpeed, Math.min(maxSpeed, player.vx));
+
+    // Coyote time & jump
+    if (player.grounded) {
+      player.coyote = 0.12;
+    } else {
+      player.coyote = Math.max(0, player.coyote - dt);
+    }
+
+    if (keys.jump && player.coyote > 0) {
+      player.vy = jumpSpeed;
+      player.grounded = false;
+      player.coyote = 0;
+      keys.jump = false;
+      burst(player.x, player.y, '#c8f2ff', 6);
+    }
+
+    // Apply gravity & integrate
+    const prevY = player.y;
+    player.x += player.vx * dt;
+    player.vy = Math.min(820, player.vy + gravity * dt);
+    player.y += player.vy * dt;
+
+    // Keep player from running off left edge of current camera view
+    if (player.x < cameraX + 18) {
+      player.x = cameraX + 18;
+      if (player.vx < 0) player.vx = 0;
+    }
+
+    // Platform & ice bridge collision
+    const supportY = getSupportY(player.x, prevY, player.y);
+    if (player.vy >= 0 && supportY !== null) {
+      if (!player.grounded && player.vy > 220) {
+        burst(player.x, supportY, '#eafcff', 5);
+      }
+      player.y = supportY;
+      player.vy = 0;
+      player.grounded = true;
+    } else {
+      player.grounded = false;
+    }
+
+    // Walk animation cycle
+    if (player.grounded && Math.abs(player.vx) > 15) {
+      player.walkCycle += (Math.abs(player.vx) / 24) * dt;
+    } else {
+      player.walkCycle = 0;
+    }
+
+    // Smoothly scroll forward if explorer reaches the next platform
+    const nextPlat = platforms[1];
+    if (nextPlat && player.grounded && player.x >= nextPlat.x + 12) {
+      const bonusNext = spawnNextPlatform(nextPlat);
+      platforms.push(bonusNext);
+      targetCameraX = nextPlat.x - 70;
+      mode = 'scrolling';
+      return;
+    }
+
+    // Crevasse fall check
+    if (player.y > H + 60) {
+      triggerGameOver();
+    }
+  }
+
   function update(dt) {
     animTime += dt;
     // Snow always animates
@@ -275,8 +398,11 @@
       perfectFlash = Math.max(0, perfectFlash - dt * 2.4);
     }
 
-    if (mode === 'charging') {
+    if (mode === 'idle') {
+      updateExplorer(dt);
+    } else if (mode === 'charging') {
       bridge.length = Math.min(bridge.maxLen, bridge.length + 310 * dt);
+      updateExplorer(dt);
       updateHUD();
     } else if (mode === 'lowering') {
       bridge.angle += 5.2 * dt;
@@ -285,24 +411,9 @@
         evaluateBridge();
       }
     } else if (mode === 'walking') {
-      const endX = bridge.x + bridge.length;
-      const target = platforms[1];
-      const onPlatform = endX >= target.x && endX <= target.x + target.width;
-      const goalX = onPlatform ? target.x + target.width - 28 : endX;
-      player.x += 260 * dt;
-
-      if (player.x >= goalX) {
-        player.x = goalX;
-        if (onPlatform) {
-          const next = spawnNextPlatform(target);
-          platforms.push(next);
-          targetCameraX = target.x - 70;
-          mode = 'scrolling';
-        } else {
-          mode = 'falling';
-          player.vy = 20;
-        }
-      }
+      // Allow manual explorer control right after bridge locks
+      mode = 'idle';
+      updateExplorer(dt);
     } else if (mode === 'scrolling') {
       cameraX += (targetCameraX - cameraX) * Math.min(1, dt * 7);
       if (Math.abs(targetCameraX - cameraX) < 1.5) {
@@ -509,28 +620,64 @@
 
   function drawPlayer() {
     const sx = snap(player.x - cameraX);
-    const sy = snap(player.y - player.radius);
+    const feetY = snap(player.y);
+    const moving = player.grounded && Math.abs(player.vx) > 15;
+    const stride = moving ? Math.round(Math.sin(player.walkCycle * 1.6)) : 0;
+    const bob = moving ? Math.abs(stride) * -2 : Math.round(Math.sin(animTime * 3.5)) * 1;
+    const scarfWave = Math.round(Math.sin(animTime * 8)) * PX * 0.5;
 
-    // Pixel aura
-    ctx.fillStyle = 'rgba(56, 232, 255, 0.22)';
-    ctx.fillRect(sx - 16, sy - 16, 32, 32);
+    ctx.save();
+    ctx.translate(sx, feetY + bob);
+    ctx.scale(player.facing, 1);
 
-    // Rover body (pixel-art)
-    drawPixelRect(sx - 12, sy - 12, 24, 20, '#eaf6ff');
-    drawPixelRect(sx - 12, sy + 4, 24, 4, '#99c7de');
+    // Subtle soft aura around explorer
+    ctx.fillStyle = 'rgba(56, 232, 255, 0.14)';
+    ctx.fillRect(-16, -38, 32, 40);
 
-    // Antenna
-    drawPixelRect(sx - 8, sy - 18, PX, 6, '#7cb8d4');
-    drawPixelRect(sx - 8, sy - 20, PX, PX, '#38e8ff');
+    // Fluttering alpine scarf (behind neck)
+    drawPixelRect(-14, -22 + scarfWave, 8, PX, '#ff6b7a');
+    drawPixelRect(-18, -20 + scarfWave * 1.4, 6, PX, '#e0485a');
 
-    // Glowing cyan visor
-    drawPixelRect(sx, sy - 8, 12, 8, '#0c2d42');
-    drawPixelRect(sx + 2, sy - 6, 8, PX, '#38e8ff');
+    // Backpack with solenoid coil cell
+    drawPixelRect(-12, -24, 6, 14, '#1b4766');
+    drawPixelRect(-12, -22, 4, 6, '#38e8ff');
 
-    // Treads
-    drawPixelRect(sx - 14, sy + 8, 28, 6, '#123146');
-    drawPixelRect(sx - 10, sy + 10, PX, PX, '#38e8ff');
-    drawPixelRect(sx + 6, sy + 10, PX, PX, '#38e8ff');
+    // Boots & animated legs
+    if (!player.grounded) {
+      // Jump / fall tucked pose
+      drawPixelRect(-6, -10, 6, 8, '#173852');
+      drawPixelRect(2, -12, 6, 8, '#173852');
+      drawPixelRect(-6, -4, 7, 4, '#241a18');
+      drawPixelRect(2, -6, 7, 4, '#241a18');
+    } else {
+      const lOff = stride * 4;
+      const rOff = -stride * 4;
+      drawPixelRect(-5 + lOff, -10, 5, 8, '#173852');
+      drawPixelRect(1 + rOff, -10, 5, 8, '#173852');
+      drawPixelRect(-5 + lOff, -4, 7, 4, '#241a18');
+      drawPixelRect(1 + rOff, -4, 7, 4, '#241a18');
+    }
+
+    // Insulated expedition parka
+    drawPixelRect(-8, -24, 16, 15, '#eaf6ff');
+    drawPixelRect(-8, -14, 16, 4, '#38e8ff'); // parka trim
+    drawPixelRect(-8, -24, 4, 15, '#b8dce8'); // shaded side
+
+    // Swinging arm
+    const armOff = moving ? -stride * 3 : 0;
+    drawPixelRect(2 + armOff, -20, 5, 9, '#d6effa');
+    drawPixelRect(2 + armOff, -13, 5, 4, '#241a18'); // glove
+
+    // Hood & head
+    drawPixelRect(-8, -36, 16, 13, '#eaf6ff');
+    drawPixelRect(-6, -34, 12, 9, '#123047'); // dark hood opening
+    // Glowing cyan snow goggles
+    drawPixelRect(-2, -31, 9, 4, '#38e8ff');
+    drawPixelRect(0, -31, 4, 2, '#ffffff');
+    // Fur hood brim
+    drawPixelRect(-8, -25, 16, 3, '#c8f0ff');
+
+    ctx.restore();
   }
 
   function drawParticlesAndSnow() {
@@ -580,7 +727,14 @@
 
   // Controls
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space') {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      keys.left = true;
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      keys.right = true;
+    } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      if (!e.repeat) keys.jump = true;
+    } else if (e.code === 'Space') {
       e.preventDefault();
       if (mode === 'start' || mode === 'gameover') {
         resetGame();
@@ -593,7 +747,13 @@
   });
 
   window.addEventListener('keyup', (e) => {
-    if (e.code === 'Space') {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      keys.left = false;
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      keys.right = false;
+    } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+      keys.jump = false;
+    } else if (e.code === 'Space') {
       releaseCharge();
     }
   });
