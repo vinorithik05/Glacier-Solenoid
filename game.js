@@ -193,8 +193,20 @@
         rhythmWrap.classList.add('hidden');
         perfectFlash = 0.85;
         burst(cx, cy, '#38e8ff', 30);
+
+        // Automatically crystallize an animated, solid, walkable ice bridge to the next platform
+        const p0 = platforms[0];
+        const p1 = platforms[1];
+        bridge.x = p0.x + p0.width - 4;
+        bridge.targetLen = Math.max(40, p1.x + 12 - bridge.x);
+        bridge.length = 8;
+        bridge.angle = 0;
+        bridge.active = true;
+        bridge.autoSpan = true;
+        bridge.solid = false;
+
         floatingText = {
-          text: 'SOLENOID ACTIVE • BRIDGE UNLOCKED',
+          text: 'PIN-LOCK OPEN • FORMING ICE BRIDGE',
           x: cx,
           y: solenoid.y - 26,
           life: 1.5,
@@ -420,10 +432,10 @@
         }
       }
     }
-    // Check deployed horizontal ice bridge
-    if (bridge.active && bridge.length > 0 && Math.abs(bridge.angle) < 0.08) {
+    // Check deployed horizontal ice bridge (solid & walkable once formed)
+    if (bridge.active && bridge.length > 0 && (bridge.solid || Math.abs(bridge.angle) < 0.08)) {
       if (x + player.w * 0.35 >= bridge.x && x - player.w * 0.35 <= bridge.x + bridge.length) {
-        if (prevY <= GROUND_Y + 8 && currY >= GROUND_Y) {
+        if (prevY <= GROUND_Y + 10 && currY >= GROUND_Y) {
           return GROUND_Y;
         }
       }
@@ -704,6 +716,33 @@
     if (mode !== 'start') {
       updateMagneticBlocks(dt);
       updateSolenoid(dt);
+    }
+
+    // Animate auto-forming crystalline ice bridge when pin-lock opens
+    if (bridge.active && bridge.autoSpan && !bridge.solid) {
+      bridge.length = Math.min(bridge.targetLen, bridge.length + 340 * dt);
+      if (Math.random() < 0.55) {
+        burst(bridge.x + bridge.length, GROUND_Y, '#b9f5ff', 2);
+      }
+      if (bridge.length >= bridge.targetLen) {
+        bridge.solid = true;
+        bridge.autoSpan = false;
+        bridges += 1;
+        score += 2;
+        if (score > best) {
+          best = score;
+          localStorage.setItem(STORAGE_KEY, String(best));
+        }
+        updateHUD();
+        burst(bridge.x + bridge.length, GROUND_Y, '#38e8ff', 22);
+        floatingText = {
+          text: 'ICE BRIDGE SOLID • WALK ACROSS!',
+          x: bridge.x + bridge.length * 0.5,
+          y: GROUND_Y - 34,
+          life: 1.5,
+          color: '#38e8ff'
+        };
+      }
     }
 
     if (mode === 'idle') {
