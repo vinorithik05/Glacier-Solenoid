@@ -29,6 +29,12 @@
   const openHowToBtn = document.getElementById('openHowToBtn');
   const openSettingsBtn = document.getElementById('openSettingsBtn');
   const hudMenuBtn = document.getElementById('hudMenuBtn');
+  const hudPauseBtn = document.getElementById('hudPauseBtn');
+  const pauseScreen = document.getElementById('pauseScreen');
+  const resumeBtn = document.getElementById('resumeBtn');
+  const pauseRestartBtn = document.getElementById('pauseRestartBtn');
+  const pauseMenuBtn = document.getElementById('pauseMenuBtn');
+  let paused = false;
   const levelsBackBtn = document.getElementById('levelsBackBtn');
   const howToBackBtn = document.getElementById('howToBackBtn');
   const settingsBackBtn = document.getElementById('settingsBackBtn');
@@ -614,6 +620,9 @@
     bridges = 0;
     level = 1;
     elapsedTime = 0;
+    paused = false;
+    pauseScreen.classList.add('hidden');
+    hudPauseBtn.textContent = '⏸';
     cameraX = 0;
     targetCameraX = 0;
     particles = [];
@@ -1152,6 +1161,7 @@
   }
 
   function update(dt) {
+    if (paused) return;
     animTime += dt;
     // Snow always animates
     for (const s of snow) {
@@ -1800,6 +1810,10 @@
       } else if (!e.repeat) {
         startCharge();
       }
+    } else if (e.code === 'KeyP' || e.code === 'Escape') {
+      if (mode !== 'start' && mode !== 'gameover' && !e.repeat) {
+        togglePause();
+      }
     } else if (e.code === 'KeyR' && mode !== 'start') {
       startLevel(level);
     }
@@ -1902,8 +1916,18 @@
     if (screen) screen.classList.remove('hidden');
   }
 
+  function togglePause() {
+    if (mode === 'start' || mode === 'gameover') return;
+    paused = !paused;
+    pauseScreen.classList.toggle('hidden', !paused);
+    hudPauseBtn.textContent = paused ? '▶' : '⏸';
+  }
+
   function returnToMainMenu() {
     mode = 'start';
+    paused = false;
+    pauseScreen.classList.add('hidden');
+    hudPauseBtn.textContent = '⏸';
     draggedBlock = null;
     isHolding = false;
     resetRhythmUI();
@@ -1915,6 +1939,10 @@
     showMenu(startScreen);
   }
 
+  hudPauseBtn.addEventListener('click', togglePause);
+  resumeBtn.addEventListener('click', togglePause);
+  pauseRestartBtn.addEventListener('click', () => startLevel(level));
+  pauseMenuBtn.addEventListener('click', returnToMainMenu);
   hudMenuBtn.addEventListener('click', returnToMainMenu);
   openLevelsBtn.addEventListener('click', () => showMenu(levelSelectScreen));
   openHowToBtn.addEventListener('click', () => showMenu(howToScreen));

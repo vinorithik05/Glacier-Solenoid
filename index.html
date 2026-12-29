@@ -13,6 +13,7 @@
     <!-- HUD -->
     <div id="hud" class="hud hidden">
       <button id="hudMenuBtn" class="hud-back-btn" type="button" title="Back to Main Menu">← ⌂</button>
+      <button id="hudPauseBtn" class="hud-back-btn" type="button" title="Pause / Resume (P)">⏸</button>
       <div class="hud-card">
         <span class="label">LEVEL</span>
         <span id="levelVal" class="value">1/5</span>
@@ -154,6 +155,19 @@
           </div>
         </div>
         <button id="settingsBackBtn" class="btn-secondary" type="button">BACK TO MENU</button>
+      </div>
+    </div>
+
+    <!-- Pause Screen -->
+    <div id="pauseScreen" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">EXPEDITION PAUSED</div>
+        <h2>PAUSED</h2>
+        <div class="menu-stack">
+          <button id="resumeBtn" class="btn-primary" type="button">RESUME</button>
+          <button id="pauseRestartBtn" class="btn-secondary" type="button">RESTART LEVEL</button>
+          <button id="pauseMenuBtn" class="btn-secondary" type="button">MAIN MENU</button>
+        </div>
       </div>
     </div>
 
