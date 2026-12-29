@@ -7,7 +7,10 @@
   const chargeWrap = document.getElementById('chargeWrap');
   const chargeFill = document.getElementById('chargeFill');
   const scoreVal = document.getElementById('scoreVal');
-  const bridgeVal = document.getElementById('bridgeVal');
+  const levelVal = document.getElementById('levelVal');
+  const polarityVal = document.getElementById('polarityVal');
+  const pulseVal = document.getElementById('pulseVal');
+  const stabilityVal = document.getElementById('stabilityVal');
   const bestVal = document.getElementById('bestVal');
   const startScreen = document.getElementById('startScreen');
   const gameOverScreen = document.getElementById('gameOverScreen');
@@ -249,6 +252,7 @@
     }
 
     rhythmProgressFill.style.width = `${rhythm.progress}%`;
+    updateHUD();
   }
 
   function setupSolenoid(platform) {
@@ -576,9 +580,33 @@
   }
 
   function updateHUD() {
+    levelVal.textContent = `${level}/5`;
     scoreVal.textContent = score;
-    bridgeVal.textContent = bridges;
     bestVal.textContent = best;
+
+    const isPos = solenoid.targetPolarity === 1;
+    polarityVal.textContent = isPos ? '[+]' : '[-]';
+    polarityVal.classList.toggle('polarity-pos', isPos);
+    polarityVal.classList.toggle('polarity-neg', !isPos);
+
+    const pulsePct = solenoid.unlocked ? 100 : Math.round(rhythm.progress);
+    pulseVal.textContent = `${pulsePct}%`;
+
+    if (bridge.solid) {
+      stabilityVal.textContent = 'SOLID';
+      stabilityVal.classList.remove('stability-locked');
+      stabilityVal.classList.add('stability-solid');
+    } else if (bridge.active && bridge.autoSpan) {
+      const pct = Math.min(99, Math.round((bridge.length / Math.max(1, bridge.targetLen)) * 100));
+      stabilityVal.textContent = `${pct}%`;
+      stabilityVal.classList.remove('stability-solid');
+      stabilityVal.classList.add('stability-locked');
+    } else {
+      stabilityVal.textContent = 'LOCKED';
+      stabilityVal.classList.remove('stability-solid');
+      stabilityVal.classList.add('stability-locked');
+    }
+
     const pct = Math.min(100, (bridge.length / bridge.maxLen) * 100);
     chargeFill.style.width = `${pct}%`;
   }

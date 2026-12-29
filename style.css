@@ -83,10 +83,26 @@ canvas {
 }
 
 .value {
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--cyan);
   line-height: 1.15;
+}
+
+.polarity-pos {
+  color: #ff7b93;
+}
+
+.polarity-neg {
+  color: #5bc2ff;
+}
+
+.stability-locked {
+  color: var(--amber);
+}
+
+.stability-solid {
+  color: #63ffbe;
 }
 
 /* Charge bar */
