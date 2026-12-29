@@ -68,15 +68,28 @@
       <button id="pulseBtn" class="pulse-btn" type="button">PULSE (E / CLICK)</button>
     </div>
 
-    <!-- Start Screen -->
+    <!-- Main Menu Screen -->
     <div id="startScreen" class="overlay">
       <div class="panel">
         <div class="badge">POLAR MAGNETIC PROTOCOL</div>
         <h1>CREVASSE-BRIDGE<br /><span>SOLENOID</span></h1>
         <p class="subtitle">
-          Move with <strong>A / D</strong> or <strong>Arrow Keys</strong>, jump with <strong>W / Up</strong>.<br />
-          Hold <strong>SPACE</strong> or <strong>CLICK / TAP</strong> to deploy the solenoid ice bridge across crevasses.
+          Master polarity, rhythmic solenoid pulses, and alpine crossings across 5 glacier levels.
         </p>
+        <div class="menu-stack">
+          <button id="startBtn" class="btn-primary" type="button">PLAY EXPEDITION</button>
+          <button id="openLevelsBtn" class="btn-secondary" type="button">LEVEL SELECT</button>
+          <button id="openHowToBtn" class="btn-secondary" type="button">HOW TO PLAY</button>
+          <button id="openSettingsBtn" class="btn-secondary" type="button">SETTINGS</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Selection Screen -->
+    <div id="levelSelectScreen" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">CAMPAIGN</div>
+        <h2>LEVEL SELECTION</h2>
         <div id="levelGrid" class="level-grid">
           <button class="level-card" data-level="1" type="button">
             <span class="lvl-num">1</span>
@@ -99,14 +112,43 @@
             <span class="lvl-name">FINALE</span>
           </button>
         </div>
-        <button id="startBtn" class="btn-primary">START EXPEDITION</button>
-        <div class="controls-hint">
-          <span>A / D or ← / →: Run</span>
-          <span>W / ↑: Jump</span>
-          <span>Drag Blocks: Magnetic +/-</span>
-          <span>Hold Space: Bridge</span>
-          <span>R: Restart</span>
+        <button id="levelsBackBtn" class="btn-secondary" type="button">BACK TO MENU</button>
+      </div>
+    </div>
+
+    <!-- How To Play Screen -->
+    <div id="howToScreen" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">FIELD MANUAL</div>
+        <h2>HOW TO PLAY</h2>
+        <div class="howto-list">
+          <div><strong>A / D or ← / →</strong> — Run left and right</div>
+          <div><strong>W or ↑</strong> — Jump across ledges &amp; moving cornices</div>
+          <div><strong>Mouse Drag</strong> — Move red <strong>[+]</strong> &amp; blue <strong>[-]</strong> magnetic blocks</div>
+          <div><strong>Opposite Pair</strong> — Drag the opposite polarity block to the solenoid coil</div>
+          <div><strong>E / Enter / Space / Click</strong> — Sync the rhythmic pulse to retract the pin-lock</div>
+          <div><strong>R</strong> — Quick restart current level</div>
         </div>
+        <button id="howToBackBtn" class="btn-secondary" type="button">BACK TO MENU</button>
+      </div>
+    </div>
+
+    <!-- Settings Screen -->
+    <div id="settingsScreen" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">SYSTEM</div>
+        <h2>SETTINGS</h2>
+        <div class="settings-list">
+          <label class="setting-row">
+            <span>Sound Effects (SFX)</span>
+            <input id="sfxToggle" type="checkbox" checked />
+          </label>
+          <div class="setting-row">
+            <span>Reset Saved Progress</span>
+            <button id="resetProgressBtn" class="btn-danger-sm" type="button">RESET</button>
+          </div>
+        </div>
+        <button id="settingsBackBtn" class="btn-secondary" type="button">BACK TO MENU</button>
       </div>
     </div>
 

@@ -21,6 +21,21 @@
   const restartBtn = document.getElementById('restartBtn');
   const replayBtn = document.getElementById('replayBtn');
   const nextLevelBtn = document.getElementById('nextLevelBtn');
+  const levelSelectScreen = document.getElementById('levelSelectScreen');
+  const howToScreen = document.getElementById('howToScreen');
+  const settingsScreen = document.getElementById('settingsScreen');
+  const openLevelsBtn = document.getElementById('openLevelsBtn');
+  const openHowToBtn = document.getElementById('openHowToBtn');
+  const openSettingsBtn = document.getElementById('openSettingsBtn');
+  const levelsBackBtn = document.getElementById('levelsBackBtn');
+  const howToBackBtn = document.getElementById('howToBackBtn');
+  const settingsBackBtn = document.getElementById('settingsBackBtn');
+  const sfxToggle = document.getElementById('sfxToggle');
+  const resetProgressBtn = document.getElementById('resetProgressBtn');
+  const SFX_KEY = 'crevasse_bridge_solenoid_sfx';
+  let sfxEnabled = localStorage.getItem(SFX_KEY) !== 'false';
+  if (sfxToggle) sfxToggle.checked = sfxEnabled;
+
   const endBadge = document.getElementById('endBadge');
   const endTitle = document.getElementById('endTitle');
   const rhythmWrap = document.getElementById('rhythmWrap');
@@ -54,6 +69,7 @@
   }
 
   function playTone(freqStart, freqEnd, duration, type = 'triangle', volume = 0.12) {
+    if (!sfxEnabled) return;
     const ac = getAudio();
     if (!ac) return;
     const now = ac.currentTime;
@@ -625,6 +641,9 @@
     mode = 'idle';
     updateHUD();
     startScreen.classList.add('hidden');
+    levelSelectScreen.classList.add('hidden');
+    howToScreen.classList.add('hidden');
+    settingsScreen.classList.add('hidden');
     gameOverScreen.classList.add('hidden');
     nextLevelBtn.classList.add('hidden');
     hud.classList.remove('hidden');
@@ -1860,6 +1879,37 @@
     updateHUD();
     updateTutorialBanner();
   }
+
+  function showMenu(screen) {
+    startScreen.classList.add('hidden');
+    levelSelectScreen.classList.add('hidden');
+    howToScreen.classList.add('hidden');
+    settingsScreen.classList.add('hidden');
+    if (screen) screen.classList.remove('hidden');
+  }
+
+  openLevelsBtn.addEventListener('click', () => showMenu(levelSelectScreen));
+  openHowToBtn.addEventListener('click', () => showMenu(howToScreen));
+  openSettingsBtn.addEventListener('click', () => showMenu(settingsScreen));
+  levelsBackBtn.addEventListener('click', () => showMenu(startScreen));
+  howToBackBtn.addEventListener('click', () => showMenu(startScreen));
+  settingsBackBtn.addEventListener('click', () => showMenu(startScreen));
+
+  sfxToggle.addEventListener('change', () => {
+    sfxEnabled = sfxToggle.checked;
+    localStorage.setItem(SFX_KEY, String(sfxEnabled));
+  });
+
+  resetProgressBtn.addEventListener('click', () => {
+    unlockedLevel = 1;
+    best = 0;
+    localStorage.setItem(UNLOCK_KEY, '1');
+    localStorage.setItem(STORAGE_KEY, '0');
+    bestVal.textContent = '0';
+    updateLevelSelectUI();
+    resetProgressBtn.textContent = 'CLEARED';
+    setTimeout(() => { resetProgressBtn.textContent = 'RESET'; }, 1000);
+  });
 
   startBtn.addEventListener('click', resetGame);
   restartBtn.addEventListener('click', () => startLevel(level));
