@@ -102,6 +102,23 @@
   // Input state for explorer controls
   const keys = { left: false, right: false, jump: false };
 
+  // Magnetic blocks (+1 positive, -1 negative)
+  let magBlocks = [];
+  let draggedBlock = null;
+  let dragOffsetX = 0;
+  let dragOffsetY = 0;
+  let mouseX = 0;
+  let mouseY = 0;
+
+  function spawnMagneticBlocks(baseX) {
+    return [
+      { x: baseX + 110, y: 270, vx: 0, vy: 0, w: 36, h: 36, polarity: 1 },   // +
+      { x: baseX + 210, y: 230, vx: 0, vy: 0, w: 36, h: 36, polarity: -1 },  // -
+      { x: baseX + 310, y: 290, vx: 0, vy: 0, w: 36, h: 36, polarity: 1 },   // +
+      { x: baseX + 410, y: 245, vx: 0, vy: 0, w: 36, h: 36, polarity: -1 }   // -
+    ];
+  }
+
   // Entities
   let platforms = [];
   let player = {
@@ -160,6 +177,8 @@
     p0.hasCore = false;
     const p1 = spawnNextPlatform(p0);
     platforms = [p0, p1];
+    magBlocks = spawnMagneticBlocks(p0.x + p0.width - 40);
+    draggedBlock = null;
 
     player.x = p0.x + p0.width - 44;
     player.y = GROUND_Y;
@@ -279,7 +298,88 @@
         }
       }
     }
+    // Check magnetic blocks as solid mini-platforms
+    for (const b of magBlocks) {
+      if (x + player.w * 0.35 >= b.x && x - player.w * 0.35 <= b.x + b.w) {
+        if (prevY <= b.y + 8 && currY >= b.y) {
+          return b.y;
+        }
+      }
+    }
     return null;
+  }
+
+  function updateMagneticBlocks(dt) {
+    const forceRange = 210;
+    const strength = 220000;
+
+    // Pairwise magnetic attraction (opposite) & repulsion (same)
+    for (let i = 0; i < magBlocks.length; i++) {
+      for (let j = i + 1; j < magBlocks.length; j++) {
+        const a = magBlocks[i];
+        const b = magBlocks[j];
+        const ax = a.x + a.w / 2;
+        const ay = a.y + a.h / 2;
+        const bx = b.x + b.w / 2;
+        const by = b.y + b.h / 2;
+        let dx = bx - ax;
+        let dy = by - ay;
+        let distSq = dx * dx + dy * dy;
+        const dist = Math.sqrt(distSq);
+
+        if (dist > 4 && dist < forceRange) {
+          // Soften close range so blocks don't launch to infinity
+          distSq = Math.max(distSq, 1400);
+          const nx = dx / dist;
+          const ny = dy / dist;
+          // Same polarity => repulse (+), opposite polarity => attract (-)
+          const dir = a.polarity === b.polarity ? 1 : -1;
+          const f = (strength / distSq) * dir * dt;
+
+          if (a !== draggedBlock) {
+            a.vx -= nx * f;
+            a.vy -= ny * f;
+          }
+          if (b !== draggedBlock) {
+            b.vx += nx * f;
+            b.vy += ny * f;
+          }
+
+          // Prevent overlapping bodies
+          const minDist = (a.w + b.w) * 0.52;
+          if (dist < minDist) {
+            const push = (minDist - dist) * 0.5;
+            if (a !== draggedBlock) {
+              a.x -= nx * push;
+              a.y -= ny * push;
+            }
+            if (b !== draggedBlock) {
+              b.x += nx * push;
+              b.y += ny * push;
+            }
+          }
+        }
+      }
+    }
+
+    // Integrate, damp, and keep blocks in playable area
+    for (const b of magBlocks) {
+      if (b === draggedBlock) {
+        b.x = mouseX - dragOffsetX;
+        b.y = mouseY - dragOffsetY;
+        b.vx = 0;
+        b.vy = 0;
+      } else {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.vx *= Math.pow(0.08, dt);
+        b.vy *= Math.pow(0.08, dt);
+      }
+
+      // Clamp to vertical viewport & horizontal camera band
+      b.y = Math.max(56, Math.min(GROUND_Y - b.h + 12, b.y));
+      b.x = Math.max(cameraX + 12, Math.min(cameraX + W - b.w - 12, b.x));
+    }
   }
 
   function updateExplorer(dt) {
@@ -396,6 +496,10 @@
 
     if (perfectFlash > 0) {
       perfectFlash = Math.max(0, perfectFlash - dt * 2.4);
+    }
+
+    if (mode !== 'start') {
+      updateMagneticBlocks(dt);
     }
 
     if (mode === 'idle') {
@@ -706,11 +810,74 @@
     }
   }
 
+  function drawMagneticBlocks() {
+    // Draw field lines between nearby magnetic blocks
+    for (let i = 0; i < magBlocks.length; i++) {
+      for (let j = i + 1; j < magBlocks.length; j++) {
+        const a = magBlocks[i];
+        const b = magBlocks[j];
+        const ax = a.x + a.w / 2 - cameraX;
+        const ay = a.y + a.h / 2;
+        const bx = b.x + b.w / 2 - cameraX;
+        const by = b.y + b.h / 2;
+        const dist = Math.hypot(bx - ax, by - ay);
+        if (dist < 210) {
+          const same = a.polarity === b.polarity;
+          ctx.save();
+          ctx.strokeStyle = same
+            ? `rgba(255, 168, 76, ${((1 - dist / 210) * 0.7).toFixed(2)})`
+            : `rgba(56, 232, 255, ${((1 - dist / 210) * 0.75).toFixed(2)})`;
+          ctx.lineWidth = same ? 2 : 3;
+          ctx.setLineDash(same ? [6, 6] : [4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(snap(ax), snap(ay));
+          ctx.lineTo(snap(bx), snap(by));
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // Draw pixel-art + / - magnetic blocks
+    for (const b of magBlocks) {
+      const sx = snap(b.x - cameraX);
+      const sy = snap(b.y);
+      const isPos = b.polarity === 1;
+      const bodyColor = isPos ? '#d94862' : '#1b88d1';
+      const shadeColor = isPos ? '#94283d' : '#0f5587';
+      const hiColor = isPos ? '#ff9eb0' : '#7ae2ff';
+
+      // Selection / hover halo
+      if (b === draggedBlock) {
+        ctx.fillStyle = isPos ? 'rgba(255, 107, 130, 0.3)' : 'rgba(56, 232, 255, 0.3)';
+        ctx.fillRect(sx - PX, sy - PX, b.w + PX * 2, b.h + PX * 2);
+      }
+
+      // Outer metal frame
+      drawPixelRect(sx, sy, b.w, b.h, '#0d2233');
+      // Colored magnetic core
+      drawPixelRect(sx + PX, sy + PX, b.w - PX * 2, b.h - PX * 2, bodyColor);
+      // Bottom/right bevel shadow
+      drawPixelRect(sx + PX, sy + b.h - PX * 2, b.w - PX * 2, PX, shadeColor);
+      // Top highlight
+      drawPixelRect(sx + PX, sy + PX, b.w - PX * 2, PX, hiColor);
+
+      // Polarity symbol (+ or -)
+      const cx = sx + b.w / 2;
+      const cy = sy + b.h / 2;
+      drawPixelRect(cx - 8, cy - 2, 16, PX, '#ffffff');
+      if (isPos) {
+        drawPixelRect(cx - 2, cy - 8, PX, 16, '#ffffff');
+      }
+    }
+  }
+
   function render() {
     drawBackground();
     drawPlatforms();
     drawBridge();
     if (mode !== 'start') {
+      drawMagneticBlocks();
       drawPlayer();
     }
     drawParticlesAndSnow();
@@ -758,12 +925,49 @@
     }
   });
 
+  function getPointerWorld(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = W / rect.width;
+    const scaleY = H / rect.height;
+    return {
+      x: (e.clientX - rect.left) * scaleX + cameraX,
+      y: (e.clientY - rect.top) * scaleY
+    };
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (mode === 'start') return;
+    const pt = getPointerWorld(e);
+    mouseX = pt.x;
+    mouseY = pt.y;
+
+    // Check if player grabbed a magnetic block
+    for (let i = magBlocks.length - 1; i >= 0; i--) {
+      const b = magBlocks[i];
+      if (pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) {
+        draggedBlock = b;
+        dragOffsetX = pt.x - b.x;
+        dragOffsetY = pt.y - b.y;
+        return;
+      }
+    }
+
     startCharge();
   });
 
+  window.addEventListener('pointermove', (e) => {
+    if (!draggedBlock) return;
+    const pt = getPointerWorld(e);
+    mouseX = pt.x;
+    mouseY = pt.y;
+  });
+
   window.addEventListener('pointerup', () => {
+    if (draggedBlock) {
+      draggedBlock = null;
+      return;
+    }
     if (isHolding) releaseCharge();
   });
 
