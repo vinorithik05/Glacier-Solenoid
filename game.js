@@ -19,6 +19,10 @@
   const finalBest = document.getElementById('finalBest');
   const startBtn = document.getElementById('startBtn');
   const restartBtn = document.getElementById('restartBtn');
+  const replayBtn = document.getElementById('replayBtn');
+  const nextLevelBtn = document.getElementById('nextLevelBtn');
+  const endBadge = document.getElementById('endBadge');
+  const endTitle = document.getElementById('endTitle');
   const rhythmWrap = document.getElementById('rhythmWrap');
   const rhythmFeedback = document.getElementById('rhythmFeedback');
   const rhythmTrack = document.getElementById('rhythmTrack');
@@ -732,11 +736,26 @@
     }
   }
 
-  function triggerGameOver() {
+  function triggerGameOver(isWin = false) {
     mode = 'gameover';
     finalScore.textContent = score;
     finalBridges.textContent = bridges;
     finalBest.textContent = best;
+    if (isWin) {
+      endBadge.textContent = 'EXPEDITION COMPLETE';
+      endBadge.classList.remove('danger');
+      endTitle.textContent = level >= 5 ? 'ALL 5 LEVELS CONQUERED!' : `LEVEL ${level} CLEARED!`;
+      if (level < 5) {
+        nextLevelBtn.classList.remove('hidden');
+      } else {
+        nextLevelBtn.classList.add('hidden');
+      }
+    } else {
+      endBadge.textContent = 'BRIDGE FAILURE';
+      endBadge.classList.add('danger');
+      endTitle.textContent = 'LOST IN THE CREVASSE';
+      nextLevelBtn.classList.add('hidden');
+    }
     gameOverScreen.classList.remove('hidden');
   }
 
@@ -1842,7 +1861,9 @@
   }
 
   startBtn.addEventListener('click', resetGame);
-  restartBtn.addEventListener('click', resetGame);
+  restartBtn.addEventListener('click', () => startLevel(level));
+  replayBtn.addEventListener('click', resetGame);
+  nextLevelBtn.addEventListener('click', () => startLevel(Math.min(5, level + 1)));
   levelCards.forEach((card) => {
     card.addEventListener('click', () => {
       const lvl = Number(card.dataset.level);

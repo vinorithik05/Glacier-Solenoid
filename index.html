@@ -110,11 +110,11 @@
       </div>
     </div>
 
-    <!-- Game Over Screen -->
+    <!-- Game Over / Victory Screen -->
     <div id="gameOverScreen" class="overlay hidden">
       <div class="panel">
-        <div class="badge danger">BRIDGE FAILURE</div>
-        <h2>LOST IN THE CREVASSE</h2>
+        <div id="endBadge" class="badge danger">BRIDGE FAILURE</div>
+        <h2 id="endTitle">LOST IN THE CREVASSE</h2>
         <div class="stats-row">
           <div class="stat">
             <span class="label">SCORE</span>
@@ -129,7 +129,11 @@
             <span id="finalBest" class="value">0</span>
           </div>
         </div>
-        <button id="restartBtn" class="btn-primary">DEPLOY AGAIN</button>
+        <div class="end-actions">
+          <button id="nextLevelBtn" class="btn-primary hidden" type="button">NEXT LEVEL</button>
+          <button id="restartBtn" class="btn-primary" type="button">RESTART</button>
+          <button id="replayBtn" class="btn-secondary" type="button">REPLAY</button>
+        </div>
       </div>
     </div>
   </div>
